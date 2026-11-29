@@ -129,6 +129,78 @@ async function runTests() {
     recordResult('8. Đồng bộ Bảng Xếp Hạng toàn hệ sinh thái & Single Sign-On (SSO)', false, e.message);
   }
 
+  // TEST 9: Kiểm tra Spelling chờ đọc hết âm thanh mới chuyển từ tiếp theo
+  try {
+    const hasSkipNextProcessResult = /function checkSpellingChar[\s\S]*?window\.processResult\(true,\s*true\)[\s\S]*?completeStepAfterAudio\(target\)/.test(html);
+    const noFixed600CutOnSpelling = !/function checkSpellingChar[\s\S]*?window\.speakWord\(\);\s*showToast\("Chính xác!",\s*"success"\);\s*window\.processResult\(true\);/.test(html);
+    const hasCleanStopGlobalAudio = !/window\.speechSynthesis\.pause\(\);\s*\/\/ Delay 50ms/.test(html) && html.includes('activePlaybackToken++');
+    const hasLangAwareFallback = html.includes("const langCode = TTS_LANG_MAP[currentLang] || 'en-US';") && html.includes('utterance.lang = langCode;');
+
+    // Runtime simulation of completeStepAfterAudio & checkSpellingChar
+    const vm = require('vm');
+    const spellingStart = html.indexOf('function completeStepAfterAudio(');
+    const spellingEnd = html.indexOf('function highlightChar(');
+    const spellingSnippet = html.slice(spellingStart, spellingEnd);
+
+    let nextStepCalls = 0;
+    let processResultArgs = null;
+    let capturedOnEnd = null;
+    const mockSlots = { 'char-0': { innerText: '', classList: { add() {}, remove() {} }, style: {} }, 'char-1': { innerText: '', classList: { add() {}, remove() {} }, style: {} } };
+    const ctx = {
+      isProcessing: false,
+      lastProcessTime: 999,
+      sessionIndex: 0,
+      SFX: { POP: 'pop' },
+      config: { muted: false },
+      window: {
+        spellingTarget: 'go',
+        spellingIdx: 0,
+        gameStepToken: 1,
+        spellingAdvanceTimer: null,
+        processResult(isCorrect, skipNext) {
+          processResultArgs = { isCorrect, skipNext };
+          ctx.isProcessing = true;
+        },
+        speakText(text, onEnd) {
+          capturedOnEnd = onEnd;
+        }
+      },
+      document: {
+        getElementById(id) {
+          if (id === 'gameOverlay') return { style: { display: 'flex' } };
+          if (id === 'spellingInput') return { blur() {}, focus() {} };
+          return mockSlots[id] || null;
+        },
+        querySelector() { return { disabled: false }; },
+        querySelectorAll() { return []; }
+      },
+      playSound() {},
+      showToast() {},
+      highlightChar() {},
+      nextStep() { nextStepCalls++; },
+      setTimeout,
+      clearTimeout
+    };
+    ctx.globalThis = ctx;
+    vm.runInNewContext(spellingSnippet, ctx);
+    ctx.checkSpellingChar('g');
+    ctx.checkSpellingChar('o');
+
+    const didDeferUntilSpeech = processResultArgs && processResultArgs.skipNext === true && nextStepCalls === 0 && typeof capturedOnEnd === 'function';
+    // Even after 700ms (more than old 600ms timeout), if audio hasn't ended yet, must NOT advance
+    await new Promise(r => setTimeout(r, 700));
+    const stillWaitingBeforeAudioEnds = nextStepCalls === 0;
+    // Once audio finishes, waits post-audio pause (250ms) and advances exactly once
+    capturedOnEnd();
+    await new Promise(r => setTimeout(r, 320));
+    const advancedAfterAudioEnded = nextStepCalls === 1 && ctx.isProcessing === false;
+
+    const passed = hasSkipNextProcessResult && noFixed600CutOnSpelling && hasCleanStopGlobalAudio && hasLangAwareFallback && didDeferUntilSpeech && stillWaitingBeforeAudioEnds && advancedAfterAudioEnded;
+    recordResult('9. Chính tả chờ đọc hết âm thanh mới chuyển từ', passed, `defer=${didDeferUntilSpeech}, waited700ms=${stillWaitingBeforeAudioEnds}, advancedAfterEnd=${advancedAfterAudioEnded}`);
+  } catch (e) {
+    recordResult('9. Chính tả chờ đọc hết âm thanh mới chuyển từ', false, e.message);
+  }
+
   const passedCount = results.filter(r => r.passed).length;
   console.log('\n====================================================');
   console.log(`📊 KẾT QUẢ KIỂM THỬ: ${passedCount}/${results.length} bài test vượt qua`);

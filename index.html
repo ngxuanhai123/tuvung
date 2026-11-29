@@ -2894,6 +2894,12 @@ try {
 // --- GLOBAL AUDIO FOR GOOGLE TTS UNLOCKING & IOS SILENT BYPASS ---
 const ttsPlayer = new Audio();
 let ttsUnlocked = false;
+let activePlaybackToken = 0;
+let activeAudioCleanup = null;
+window.gameStepToken = 0;
+window.spellingAdvanceTimer = null;
+window.autoSpeakTimer = null;
+window.activeUtterance = null;
 
 // Create a very short silent audio buffer (base64 MP3)
 // This is critical for iOS to "unlock" audio playback on user interaction
@@ -2902,24 +2908,40 @@ const silentPlayer = new Audio(silentAudioSrc);
 
 // --- NEW HELPER: STOP GLOBAL AUDIO ---
 function stopGlobalAudio() {
-    // ✅ iOS Workaround: Pause TRƯỚC rồi mới cancel
+    activePlaybackToken++;
+    if (typeof activeAudioCleanup === 'function') {
+        const fn = activeAudioCleanup;
+        activeAudioCleanup = null;
+        try { fn(); } catch (_) {}
+    }
+    if (window.activeUtterance) {
+        try {
+            window.activeUtterance.onend = null;
+            window.activeUtterance.onerror = null;
+        } catch (_) {}
+        window.activeUtterance = null;
+    }
     if (window.speechSynthesis) {
-        window.speechSynthesis.pause();
-        // Delay 50ms để iOS xử lý pause
-        setTimeout(() => {
+        try {
             window.speechSynthesis.cancel();
-        }, 50);
+            if (window.speechSynthesis.paused) {
+                window.speechSynthesis.resume();
+            }
+        } catch (e) {
+            console.warn("SpeechSynthesis cancel error:", e);
+        }
     }
     
     // Stop Google TTS Audio Object
     if (ttsPlayer) {
         try {
+            ttsPlayer.onended = null;
+            ttsPlayer.onerror = null;
+            ttsPlayer.onplaying = null;
             ttsPlayer.pause();
             ttsPlayer.currentTime = 0;
             ttsPlayer.removeAttribute('src'); 
             ttsPlayer.load(); 
-            ttsPlayer.onended = null;
-            ttsPlayer.onerror = null;
         } catch (e) {
             console.warn("TTS cleanup error:", e);
         }
@@ -3870,7 +3892,32 @@ window.spellingFocusHandler = function(e) {
     }
 }
 
+function scheduleAutoSpeak(delayMs = 500) {
+    if (window.autoSpeakTimer) {
+        clearTimeout(window.autoSpeakTimer);
+        window.autoSpeakTimer = null;
+    }
+    const token = window.gameStepToken;
+    window.autoSpeakTimer = setTimeout(() => {
+        window.autoSpeakTimer = null;
+        if (window.gameStepToken !== token) return;
+        const overlay = document.getElementById('gameOverlay');
+        if (!overlay || overlay.style.display === 'none') return;
+        window.speakWord();
+    }, delayMs);
+}
+
 function cleanupGameResources() {
+    window.gameStepToken = (window.gameStepToken || 0) + 1;
+    if (window.spellingAdvanceTimer) {
+        clearTimeout(window.spellingAdvanceTimer);
+        window.spellingAdvanceTimer = null;
+    }
+    if (window.autoSpeakTimer) {
+        clearTimeout(window.autoSpeakTimer);
+        window.autoSpeakTimer = null;
+    }
+    lastProcessTime = 0;
     // Remove spelling specific listeners
     document.removeEventListener('click', window.spellingFocusHandler);
     isProcessing = false;
@@ -5258,7 +5305,7 @@ window.activeGameType = 'flashcard';
         if(el) el.innerText = "(Không có ví dụ)";
     }
 
-    setTimeout(window.speakWord, 500);
+    scheduleAutoSpeak(500);
 }
 // --- 🟢 HÀM GỌI TRỢ LÝ AI (ĐÃ SỬA CHO GROQ) ---
 window.askAI = async function() {
@@ -5530,11 +5577,46 @@ window.revealSpellingHint = function() {
     if(idx < target.length) {
         const correctChar = target[idx];
         checkSpellingChar(correctChar);
-        document.getElementById('spellingInput').focus();
+        if (!isProcessing && window.spellingIdx < target.length) {
+            const inp = document.getElementById('spellingInput');
+            if (inp) inp.focus();
+        }
+    }
+}
+
+function completeStepAfterAudio(spokenText) {
+    const stepToken = window.gameStepToken;
+    const expectedIndex = sessionIndex;
+    let advanced = false;
+
+    const advance = () => {
+        if (advanced) return;
+        advanced = true;
+        window.spellingAdvanceTimer = null;
+        if (window.gameStepToken !== stepToken || sessionIndex !== expectedIndex) return;
+        const overlay = document.getElementById('gameOverlay');
+        if (!overlay || overlay.style.display === 'none') return;
+        isProcessing = false;
+        nextStep();
+    };
+
+    const onSpeechFinished = () => {
+        if (window.gameStepToken !== stepToken || sessionIndex !== expectedIndex) return;
+        if (window.spellingAdvanceTimer) clearTimeout(window.spellingAdvanceTimer);
+        const pauseMs = config.muted ? 600 : 250;
+        window.spellingAdvanceTimer = setTimeout(advance, pauseMs);
+    };
+
+    if (typeof spokenText === 'string' && spokenText.trim()) {
+        window.speakText(spokenText, onSpeechFinished);
+    } else {
+        window.speakWord(null, onSpeechFinished);
     }
 }
 
 function checkSpellingChar(inputChar) {
+    if (inputChar !== '' && isProcessing) return;
+
     const target = window.spellingTarget;
     let idx = window.spellingIdx;
     
@@ -5566,11 +5648,16 @@ function checkSpellingChar(inputChar) {
         }
         
         if(window.spellingIdx >= target.length) {
-            document.getElementById('spellingInput').blur();
-            // Speak only when finished
-            window.speakWord(); 
+            const inp = document.getElementById('spellingInput');
+            if (inp) inp.blur();
+            const speakBtn = document.querySelector('#gameContent .btn-speak-round');
+            if (speakBtn) speakBtn.disabled = true;
+
             showToast("Chính xác!", "success");
-            window.processResult(true);
+            lastProcessTime = 0;
+            window.processResult(true, true); // Lưu tiến độ/SRS nhưng giữ nguyên màn hình tới khi đọc xong âm thanh
+            isProcessing = true;
+            completeStepAfterAudio(target);
         } else {
             highlightChar(window.spellingIdx);
         }
@@ -5771,13 +5858,12 @@ window.checkSentence = function(correctSentence) {
     // Case insensitive comparison
     if(userSentence.toLowerCase() === correctSentence.toLowerCase()) {
         showToast("Tuyệt vời! Chính xác!", "success");
+        lastProcessTime = 0;
         window.processResult(true, true); // Update stats, skip auto next
+        isProcessing = true;
         
         if(window.sentenceState.textToSpeak) {
-             window.speakText(window.sentenceState.textToSpeak, () => {
-                 isProcessing = false;
-                 nextStep();
-             });
+             completeStepAfterAudio(window.sentenceState.textToSpeak);
         } else {
              isProcessing = false;
              nextStep();
@@ -5905,11 +5991,10 @@ window.checkFill = function(ans) {
     
     if(correct) {
         showToast("Chính xác!", "success");
+        lastProcessTime = 0;
         window.processResult(true, true); // Update data, skip next
-        window.speakWord(null, () => {
-            isProcessing = false;
-            nextStep();
-        });
+        isProcessing = true;
+        completeStepAfterAudio();
     } else {
         const inp = document.getElementById('fillInp');
         inp.classList.add('animate__animated', 'animate__shakeX');
@@ -6076,7 +6161,7 @@ function setupQuiz() {
     });
     html += `</div>`;
     document.getElementById('gameContent').innerHTML = html;
-    setTimeout(window.speakWord, 500);
+    scheduleAutoSpeak(500);
 }
 
 window.handleQuiz = function(el, isCorrect) {
@@ -6488,17 +6573,6 @@ window.unmarkMastered = function(wordEn) {
         renderDashboard();
         window.openWordList('mastered'); // Refresh list
     }
-}
-
-window.speakWord = function(e, onEnd) {
-    if(e && e.stopPropagation) e.stopPropagation();
-    const w = sessionQueue[sessionIndex];
-    if(!w) {
-        if(onEnd) onEnd();
-        return;
-    }
-    const text = (currentMode === 'sentence' && w.example) ? w.example : w.english;
-    window.speakText(text, onEnd);
 }
 
 function animateValue(id, start, end, duration) {
@@ -7768,48 +7842,141 @@ function getNativeEdgeVoice(langCode) {
 // Hàm phát URL âm thanh (Dùng cho Worker và Google)
 function playAudioUrl(url) {
     return new Promise((resolve, reject) => {
-        // Stop audio cũ
-        if (typeof ttsPlayer !== 'undefined') {
-            ttsPlayer.pause();
-            ttsPlayer.currentTime = 0;
+        if (typeof ttsPlayer === 'undefined' || !ttsPlayer) {
+            reject(new Error("Audio player không khả dụng"));
+            return;
         }
 
-        ttsPlayer.src = url;
-        ttsPlayer.playbackRate = 1.0;
-        
-        ttsPlayer.onended = () => {
-            if (url.startsWith('blob:')) URL.revokeObjectURL(url); // Dọn dẹp bộ nhớ
+        let settled = false;
+        let maxTimer = null;
+
+        const clearPlayback = () => {
+            if (maxTimer) {
+                clearTimeout(maxTimer);
+                maxTimer = null;
+            }
+            ttsPlayer.onended = null;
+            ttsPlayer.onerror = null;
+            ttsPlayer.onplaying = null;
+            if (activeAudioCleanup === abortHandler) {
+                activeAudioCleanup = null;
+            }
+        };
+
+        const finishResolve = () => {
+            if (settled) return;
+            settled = true;
+            clearPlayback();
+            if (url.startsWith('blob:')) URL.revokeObjectURL(url);
             resolve();
         };
-        
+
+        const finishReject = (err) => {
+            if (settled) return;
+            settled = true;
+            clearPlayback();
+            if (url.startsWith('blob:')) URL.revokeObjectURL(url);
+            reject(err);
+        };
+
+        const abortHandler = () => {
+            finishReject(Object.assign(new Error("AudioPlaybackAborted"), { aborted: true }));
+        };
+
+        // Dọn player cũ trước khi gắn handler mới
+        try {
+            ttsPlayer.onended = null;
+            ttsPlayer.onerror = null;
+            ttsPlayer.onplaying = null;
+            ttsPlayer.pause();
+            ttsPlayer.currentTime = 0;
+        } catch (_) {}
+
+        activeAudioCleanup = abortHandler;
+        ttsPlayer.src = url;
+        ttsPlayer.playbackRate = 1.0;
+
+        // Guard chống treo khi kết nối mạng chậm/rớt trước khi bắt đầu phát
+        maxTimer = setTimeout(() => {
+            finishReject(new Error("Audio load timeout"));
+        }, 8000);
+
+        ttsPlayer.onplaying = () => {
+            if (settled) return;
+            if (maxTimer) clearTimeout(maxTimer);
+            const durMs = (Number.isFinite(ttsPlayer.duration) && ttsPlayer.duration > 0)
+                ? Math.ceil(ttsPlayer.duration * 1000)
+                : 12000;
+            // Cho phép đọc trọn vẹn file dài + đệm an toàn nếu trình duyệt rớt sự kiện onended
+            maxTimer = setTimeout(finishResolve, Math.max(12000, durMs + 5000));
+        };
+
+        ttsPlayer.onended = finishResolve;
         ttsPlayer.onerror = (e) => {
             console.warn("Audio Playback Error:", e);
-            reject(new Error("Lỗi phát audio từ URL"));
+            finishReject(new Error("Lỗi phát audio từ URL"));
         };
-        
+
         // Bắt lỗi Autoplay policy
         const playPromise = ttsPlayer.play();
         if (playPromise !== undefined) {
-            playPromise.catch(e => reject(e));
+            playPromise.catch(e => finishReject(e));
         }
     });
 }
 
 // Hàm đọc giọng máy dự phòng (Level cuối cùng)
-window.speakFallback = function(text, voice, onEnd) {
+window.speakFallback = function(text, voice, onEnd, token) {
+    const expectedToken = (token !== undefined) ? token : activePlaybackToken;
+    let finished = false;
+    let fallbackTimer = null;
+
+    const done = () => {
+        if (finished) return;
+        finished = true;
+        if (fallbackTimer) {
+            clearTimeout(fallbackTimer);
+            fallbackTimer = null;
+        }
+        if (activeAudioCleanup === abortFallback) {
+            activeAudioCleanup = null;
+        }
+        if (window.activeUtterance === utterance) {
+            window.activeUtterance = null;
+        }
+        if (expectedToken === activePlaybackToken && typeof onEnd === 'function') {
+            onEnd();
+        }
+    };
+
+    const abortFallback = () => {
+        finished = true;
+        if (fallbackTimer) {
+            clearTimeout(fallbackTimer);
+            fallbackTimer = null;
+        }
+        if (activeAudioCleanup === abortFallback) {
+            activeAudioCleanup = null;
+        }
+    };
+
     if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
-        if (onEnd) onEnd();
+        if (expectedToken === activePlaybackToken && typeof onEnd === 'function') onEnd();
         return;
     }
+
+    const langCode = TTS_LANG_MAP[currentLang] || 'en-US';
+    const shortLang = langCode.split('-')[0].toLowerCase();
     const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = langCode;
     const voices = window.speechSynthesis.getVoices();
 
-    // Tự động tìm giọng tiếng Anh chất lượng tốt nhất có sẵn
+    // Tự động tìm giọng khớp ngôn ngữ đang học
     if (!voice) {
-        utterance.voice = voices.find(v => v.lang.startsWith('en') && v.name.includes('Google')) || 
-                         voices.find(v => v.lang.startsWith('en') && v.name.includes('Natural')) ||
-                         voices.find(v => v.lang.startsWith('en')) || 
-                         voices[0];
+        utterance.voice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(shortLang) && v.name.includes('Google')) ||
+                         voices.find(v => v.lang && v.lang.toLowerCase().startsWith(shortLang) && v.name.includes('Natural')) ||
+                         voices.find(v => v.lang && v.lang.toLowerCase().startsWith(shortLang)) ||
+                         voices[0] || null;
     } else {
         utterance.voice = voice;
     }
@@ -7818,40 +7985,65 @@ window.speakFallback = function(text, voice, onEnd) {
     utterance.pitch = 1;
     utterance.volume = 1;
 
-    utterance.onend = () => { if (onEnd) onEnd(); };
-    
+    window.activeUtterance = utterance;
+    activeAudioCleanup = abortFallback;
+
+    utterance.onend = done;
     utterance.onerror = (e) => {
-        // Chỉ log lỗi thực sự, bỏ qua lỗi bị hủy do chuyển câu nhanh
-        if (e.error !== 'interrupted' && e.error !== 'canceled') {
+        if (e && e.error !== 'interrupted' && e.error !== 'canceled') {
             console.error("TTS Native Error:", e.error);
         }
-        if (onEnd) onEnd();
+        done();
     };
 
-    window.speechSynthesis.speak(utterance);
+    // Guard an toàn nếu trình duyệt không phát sự kiện onend
+    const safetyMs = Math.max(4500, Math.min(25000, String(text || '').length * 240 + 3500));
+    fallbackTimer = setTimeout(done, safetyMs);
+
+    try {
+        if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+        }
+        window.speechSynthesis.speak(utterance);
+    } catch (e) {
+        console.warn("SpeechSynthesis speak error:", e);
+        done();
+    }
 };
 // --- HÀM CHÍNH: QUẢN LÝ LUỒNG ĐỌC (MASTER FUNCTION) ---
 window.speakText = async function(text, onEnd) {
     stopGlobalAudio();
-    
-    if (config.muted) {
-        if(onEnd) onEnd();
+    const token = activePlaybackToken;
+
+    let callbackFired = false;
+    const safeDone = () => {
+        if (callbackFired || token !== activePlaybackToken) return;
+        callbackFired = true;
+        if (typeof onEnd === 'function') onEnd();
+    };
+
+    if (config.muted || !text || !String(text).trim()) {
+        safeDone();
+        return;
+    }
+
+    if (config.voiceEngine === 'native') {
+        window.speakFallback(text, null, safeDone, token);
         return;
     }
 
     const langCode = TTS_LANG_MAP[currentLang] || 'en-US';
 
     try {
-        // --- LEVEL 1: ONLINE TTS (WORKER AZURE -> GOOGLE) ---
-        // Đã loại bỏ Edge Native theo yêu cầu
-        console.log("☁️ Starting Cloud TTS (Azure/Google)...");
+        // --- LEVEL 1: ONLINE TTS (GOOGLE TTS) ---
         await processOnlineTTS(text, langCode);
-        if(onEnd) onEnd();
+        safeDone();
 
     } catch (e) {
+        if ((e && e.aborted) || token !== activePlaybackToken) return;
         console.warn("⚠️ Online TTS Failed. Falling back to Native Machine...", e);
         // --- LEVEL 2: NATIVE MACHINE (LAST RESORT) ---
-        window.speakFallback(text, null, onEnd);
+        window.speakFallback(text, null, safeDone, token);
     }
 };
 // Hàm xử lý luồng Online (Azure Worker -> Google)
@@ -7892,6 +8084,7 @@ async function processOnlineTTS(text, langCode) {
         console.log("✅ Google TTS thành công!");
         
     } catch (errGoogle) {
+        if (errGoogle && errGoogle.aborted) throw errGoogle;
         console.error("❌ Google TTS cũng thất bại:", errGoogle);
         throw new Error("All Online TTS Failed"); // Ném lỗi để kích hoạt Bước 4 (Native)
     }

@@ -26,10 +26,10 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <script src="./laterano-pwa.js" defer></script>
-<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" integrity="sha384-iw3OoTErCYJJB9mCa8LNS2hbsQ7M3C0EpIsO/H5+EGAkPGc6rk+V8i04oW/K5xq0" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet" integrity="sha384-Gu3KVV2H9d+yA4QDpVB7VcOyhJlAVrcXd0thEjr4KznfaFPLe0xQJyonVxONa4ZC" crossorigin="anonymous" referrerpolicy="no-referrer">
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" integrity="sha384-HAH79XdRvHr6axVGh4xQWVCp14kcd32bNk4Xu0sHDHtFQ42n6BAM8ykvB47dGz6D" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 <style>
   :root, html.light {
@@ -2753,8 +2753,8 @@ try {
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
 
-// --- PEXELS CONFIG ---
-const PEXELS_API_KEY = "h5bmSVJ5uNx35YhSACVFvrZ6tHuww3TfZmPnDdCYRsedmnkTnwvHS1y5";
+// --- PEXELS PROXY CONFIG (SEC-01: Không lưu API Key ở client, gọi qua Worker cache 3 tầng) ---
+const PEXELS_PROXY_URL = "https://ai-free.ngxuanhai123.workers.dev/pexels";
 const PEXELS_LOCALE_MAP = {
     'en': 'en-US',
     'id': 'id-ID'
@@ -3403,9 +3403,10 @@ async function saveProgressToCloud(force = false) {
     
     // 1. CẬP NHẬT LỊCH SỬ ĐIỂM SỐ
     const todayStr = getTodayDateString();
+    const deltaPoints = sessionPoints;
     // Lấy điểm cũ của ngày hôm nay + điểm vừa đạt được trong session
     const currentScoreToday = scoreHistory[todayStr] || 0;
-    scoreHistory[todayStr] = currentScoreToday + sessionPoints;
+    scoreHistory[todayStr] = currentScoreToday + deltaPoints;
     
     // Reset điểm session tạm thời về 0 vì đã cộng vào lịch sử rồi
     sessionPoints = 0;
@@ -3444,7 +3445,7 @@ async function saveProgressToCloud(force = false) {
     const learnedCount = Object.keys(masteredWords).length + Object.keys(srsData).length;
 
     try {
-        if (window.hihiUpdateScore) window.hihiUpdateScore("tuvung", accumulatedPoints);
+        if (deltaPoints > 0 && window.hihiUpdateScore) window.hihiUpdateScore("tuvung", deltaPoints);
         await setDoc(doc(db, "leaderboard", currentUser.uid), {
             displayName: currentUser.displayName,
             photoURL: currentUser.photoURL,
@@ -3971,30 +3972,29 @@ function getImageUrl(word) {
     return `https://tse2.mm.bing.net/th?q=${encodeURIComponent(q)}+illustration&w=600&h=400&c=7&rs=1&p=0`;
 }
 
-// --- NEW FUNCTION: PEXELS API IMAGE FETCHER WITH CACHE ---
+// --- PEXELS CLOUDFLARE WORKER PROXY FETCHER WITH 3-TIER CACHE ---
 async function fetchPexelsImage(query) {
     if(imageCache[query]) return imageCache[query];
 
     const locale = PEXELS_LOCALE_MAP[currentLang] || 'en-US';
     
     try {
-        const url = `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&locale=${locale}&per_page=1`;
+        const url = `${PEXELS_PROXY_URL}?query=${encodeURIComponent(query)}&locale=${encodeURIComponent(locale)}`;
         const res = await fetch(url, {
             headers: {
-                Authorization: PEXELS_API_KEY
+                'X-Client': 'hihi-tuvung'
             }
         });
         
         if (res.ok) {
             const data = await res.json();
-            if (data.photos && data.photos.length > 0) {
-                // Return medium sized image
-                imageCache[query] = data.photos[0].src.medium;
+            if (data && data.url) {
+                imageCache[query] = data.url;
                 return imageCache[query];
             }
         }
     } catch (e) {
-        console.warn("Pexels fetch error", e);
+        console.warn("Pexels proxy fetch error", e);
     }
     
     // Fallback to Bing if Pexels fails or returns no results
@@ -5406,7 +5406,8 @@ window.askAI = async function() {
         const response = await fetch(workerUrl, {
             method: 'POST',
             headers: { 
-                'Content-Type': 'application/json'
+                'Content-Type': 'application/json',
+                'X-Client': 'hihi-tuvung'
             },
             body: JSON.stringify({
                 messages: [
@@ -6079,6 +6080,7 @@ function setupMatching() {
     
     window.matchState = { 
         selected: null, 
+        locked: false,
         solved: 0, 
         total: subset.length,
         wordsInGame: subset 
@@ -6087,10 +6089,10 @@ function setupMatching() {
 
 window.matchClick = function(idx, id) {
     const el = document.getElementById(`m-${idx}`);
-    if(el.classList.contains('correct')) return;
+    if(!el || el.classList.contains('correct')) return;
     
     const state = window.matchState;
-    if(!state) return;
+    if(!state || state.locked) return;
 
     playSound(SFX.POP);
     
@@ -6146,14 +6148,17 @@ window.matchClick = function(idx, id) {
                 }
             }
         } else {
-            // --- SAI ---
+            // --- SAI (BUG-06: Khóa thao tác 600ms và tách biến cục bộ tránh TypeError null) ---
             playSound(SFX.WRONG);
+            const prevEl = state.selected.el;
+            state.selected = null;
+            state.locked = true;
             el.classList.add('wrong');
-            state.selected.el.classList.add('wrong');
+            if (prevEl) prevEl.classList.add('wrong');
             setTimeout(() => {
                 el.classList.remove('wrong', 'selected');
-                state.selected.el.classList.remove('wrong', 'selected');
-                state.selected = null;
+                if (prevEl) prevEl.classList.remove('wrong', 'selected');
+                state.locked = false;
             }, 600);
         }
     }
@@ -8386,7 +8391,6 @@ onAuthStateChanged(auth, async (user) => {
           uid: user.uid,
           displayName: user.displayName || "Học viên",
           photoURL: user.photoURL || "",
-          email: user.email,
           total_score: 0,
           tuvung_score: 0,
           chinhta_score: 0,
@@ -8523,7 +8527,6 @@ window.hihiUpdateScore = function(appKey, pointsToAdd) {
         uid: user.uid,
         displayName: user.displayName || "Học viên",
         photoURL: user.photoURL || "",
-        email: user.email,
         total_score: 0,
         tuvung_score: 0,
         chinhta_score: 0,
@@ -8594,7 +8597,7 @@ window.hihiUpdateScore = function(appKey, pointsToAdd) {
       data.lastActive = Date.now();
       data.displayName = user.displayName || data.displayName;
       data.photoURL = user.photoURL || data.photoURL;
-      data.email = user.email || data.email;
+      delete data.email;
 
       await setDoc(userRef, data, { merge: true });
       window.hihiCurrentUserData = data;

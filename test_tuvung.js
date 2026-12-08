@@ -201,6 +201,86 @@ async function runTests() {
     recordResult('9. Chính tả chờ đọc hết âm thanh mới chuyển từ', false, e.message);
   }
 
+  // TEST 10: Kiểm tra chế độ Nghe Thụ Động câu thông dụng hàng ngày & nguồn từ đang học
+  try {
+    const hasPassiveDialog = html.includes('id="listeningOverlay"') && html.includes('role="dialog"') && html.includes('aria-modal="true"');
+    const hasModeControls = html.includes('data-listen-mode="sentence"') && html.includes('data-listen-mode="both"') && html.includes('data-listen-mode="word"');
+    const hasSourceControls = html.includes('data-listen-source="learning"') && html.includes('data-listen-source="topic"');
+    const hasExtraControls = html.includes('regenerateDailySentences') && html.includes('toggleListenRepeat') && html.includes('cycleListenSpeed');
+
+    const vm = require('vm');
+    const escStart = html.indexOf('function escapeRegex(');
+    const escEnd = html.indexOf('function sanitizePhotoUrl(');
+    const helperStart = html.indexOf('function isListenRunActive(');
+    const helperEnd = html.indexOf('function updateListenControlsUI(');
+    const renderStart = html.indexOf('function renderHighlightedSentence(');
+    const renderEnd = html.indexOf('window.setListenMode =');
+
+    const snippet = [
+      html.slice(escStart, escEnd),
+      'let currentTopicKey = "meals.json";',
+      'let currentLang = "en";',
+      'let masteredWords = { "apple_quả": true };',
+      'let srsData = { "breakfast_bữa": { level: 1, nextReview: 100 }, "lunch_bữa": { level: 2, nextReview: 50 } };',
+      'let dailyTracking = { learnedWords: ["dinner_bữa"] };',
+      'let allTopics = { "meals.json": { name: "Meals", words: [{ english: "Breakfast", vietnamese: "Bữa sáng" }, { english: "Lunch", vietnamese: "Bữa trưa" }, { english: "Dinner", vietnamese: "Bữa tối" }, { english: "Apple", vietnamese: "Quả táo" }] } };',
+      'function getWordKey(w) { return (w.english + "_" + (w.vietnamese || "").substring(0,3)).toLowerCase().replace(/\\s/g,""); }',
+      'function safeParseJSON(r, fb) { try { return r ? JSON.parse(r) : fb; } catch { return fb; } }',
+      'let listenState = { isPlaying: true, runId: 7, timer: null, waitResolve: null };',
+      'function clearListenTimer() { if (listenState.timer) { clearTimeout(listenState.timer); listenState.timer = null; } if (typeof listenState.waitResolve === "function") { const fn = listenState.waitResolve; listenState.waitResolve = null; fn(); } }',
+      html.slice(helperStart, helperEnd),
+      html.slice(renderStart, renderEnd)
+    ].join('\n');
+
+    const ctx = {
+      console,
+      localStorage: { _m: {}, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = String(v); } },
+      document: {
+        createTextNode(t) { return { nodeType: 3, textContent: t }; },
+        createElement(tag) { return { tagName: tag, className: '', textContent: '', children: [], appendChild(c) { this.children.push(c); } }; }
+      },
+      setTimeout,
+      clearTimeout
+    };
+    ctx.globalThis = ctx;
+    vm.runInNewContext(snippet, ctx);
+
+    const longSentence = 'Every morning before going to the office, I quickly prepare a warm breakfast and drink some coffee with my family.';
+    const chunks = ctx.splitTtsChunks(longSentence + ' ' + longSentence, 120);
+    const chunksValid = chunks.length >= 2 && chunks.every(c => c.length <= 120) && chunks.join(' ').includes('breakfast');
+
+    const aiParsed = ctx.extractAiSentenceBatch(
+      '```json\n{"items":[{"word":"Breakfast","sentence":"What did you have for breakfast today?","vi":"Hôm nay bạn ăn gì vào bữa sáng vậy?"}]}\n```',
+      [{ english: 'Breakfast', vietnamese: 'Bữa sáng' }]
+    );
+    const aiParsedValid = aiParsed.get('breakfast')?.target === 'What did you have for breakfast today?' && aiParsed.get('breakfast')?.vi.includes('bữa sáng');
+
+    const pools = ctx.collectPassiveWordPools();
+    const poolsValid = pools.learningWords.length === 3
+      && pools.learningWords[0].english === 'Lunch'
+      && !pools.learningWords.some(w => w.english === 'Apple')
+      && pools.topicWords.length === 4;
+
+    const fakeContainer = { innerHTML: '', children: [], appendChild(c) { this.children.push(c); } };
+    ctx.renderHighlightedSentence(fakeContainer, 'Have a great morning ahead!', 'a');
+    const highlightedWord = fakeContainer.children.find(c => c.tagName === 'mark')?.textContent;
+    const highlightValid = highlightedWord === 'a' && fakeContainer.children[0].textContent === 'Have ';
+
+    const promptId = ctx.buildDailySentencePrompt([{ english: 'sarapan', vietnamese: 'ăn sáng' }], 'id', 1);
+    const promptValid = promptId.system.includes('Tiếng Indonesia') && promptId.user.includes('sarapan');
+
+    const runValid = ctx.isListenRunActive(7) === true && ctx.isListenRunActive(8) === false;
+
+    const passed = hasPassiveDialog && hasModeControls && hasSourceControls && hasExtraControls && chunksValid && aiParsedValid && poolsValid && highlightValid && promptValid && runValid;
+    recordResult(
+      '10. Nghe Thụ Động câu thông dụng hàng ngày & nguồn từ đang học',
+      passed,
+      `ui=${hasPassiveDialog && hasModeControls && hasSourceControls}, chunks=${chunksValid}, aiParse=${aiParsedValid}, pools=${poolsValid}, highlight=${highlightValid}, prompt=${promptValid}`
+    );
+  } catch (e) {
+    recordResult('10. Nghe Thụ Động câu thông dụng hàng ngày & nguồn từ đang học', false, e.message);
+  }
+
   const passedCount = results.filter(r => r.passed).length;
   console.log('\n====================================================');
   console.log(`📊 KẾT QUẢ KIỂM THỬ: ${passedCount}/${results.length} bài test vượt qua`);

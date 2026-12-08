@@ -2624,38 +2624,77 @@ body {
 </div>
 
 
-<div id="listeningOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:6000; background:#0f172a; flex-direction:column;">
+<div id="listeningOverlay" role="dialog" aria-modal="true" aria-labelledby="listen-header-title" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; z-index:6000; background:#0f172a; flex-direction:column;">
     
-    <div id="listen-bg-blur" style="position:absolute; top:0; left:0; width:100%; height:100%; background-size:cover; background-position:center; opacity:0.3; filter:blur(20px); z-index:1;"></div>
+    <div id="listen-bg-blur" aria-hidden="true" style="position:absolute; top:0; left:0; width:100%; height:100%; background-size:cover; background-position:center; opacity:0.28; filter:blur(22px); z-index:1;"></div>
 
-    <div style="position:relative; z-index:10; width:100%; padding:20px; display:flex; justify-content:space-between; align-items:center;">
-        <div style="color:white; font-weight:700; font-size:0.9rem; opacity:0.8;">
-            <i class="fas fa-broadcast-tower"></i> Passive Learning
+    <div class="listen-topbar">
+        <div id="listen-header-title" class="listen-header-brand">
+            <i class="fas fa-broadcast-tower" aria-hidden="true"></i>
+            <span>Nghe Thụ Động</span>
+            <span id="listen-lang-pill" class="listen-lang-badge">🇺🇸 EN ↔ 🇻🇳 VI</span>
         </div>
         
-        <div style="display:flex; gap:15px; position: relative;">
-            <button onclick="window.toggleMusicPanel()" id="btn-music-toggle" style="background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); color:white; width:35px; height:35px; border-radius:50%; cursor:pointer; z-index: 20;">
-                <i class="fas fa-music"></i>
+        <div class="listen-topbar-actions">
+            <button type="button" onclick="window.regenerateDailySentences()" id="btn-listen-refresh" class="listen-icon-btn listen-pill-btn" aria-label="Tạo bộ câu giao tiếp mới bằng AI" title="Tạo bộ câu giao tiếp mới">
+                <i class="fas fa-wand-magic-sparkles" aria-hidden="true"></i>
+                <span class="listen-btn-label">Câu mới</span>
             </button>
 
-            <button onclick="window.closeListeningMode()" style="background:rgba(255,255,255,0.1); border:none; color:white; width:35px; height:35px; border-radius:50%; cursor:pointer; z-index: 20;">
-                <i class="fas fa-chevron-down"></i>
+            <button type="button" onclick="window.toggleMusicPanel()" id="btn-music-toggle" class="listen-icon-btn" aria-label="Bật hoặc tắt bảng nhạc nền" aria-expanded="false">
+                <i class="fas fa-music" aria-hidden="true"></i>
             </button>
-<div onclick="window.stopBgMusic()" style="text-align:center; padding:8px; background:rgba(239,68,68,0.2); border:1px solid rgba(239,68,68,0.5); border-radius:8px; color:#fca5a5; cursor:pointer; font-size:0.85rem; font-weight:600; margin-bottom:10px; transition:0.2s;">
-    <i class="fas fa-stop-circle"></i> Tắt nhạc nền
-</div>
-            <div id="music-panel" style="display:none; position:absolute; top:45px; right:0; width:250px; background:rgba(15, 23, 42, 0.95); backdrop-filter:blur(15px); border:1px solid rgba(255,255,255,0.2); border-radius:16px; padding:15px; z-index: 100; box-shadow: 0 10px 30px rgba(0,0,0,0.5); flex-direction: column; gap: 10px;">
-                
-                <div style="display:flex; align-items:center; gap:10px; margin-bottom:5px;">
-                    <i class="fas fa-volume-down" style="font-size:0.8rem; opacity:0.7;"></i>
-                    <input type="range" id="bg-music-vol" min="0" max="1" step="0.1" value="0.5" style="flex:1; height:4px;" oninput="window.setBgVolume(this.value)">
-                    <i class="fas fa-volume-up" style="font-size:0.8rem; opacity:0.7;"></i>
+
+            <button type="button" onclick="window.closeListeningMode()" class="listen-icon-btn" aria-label="Đóng chế độ nghe thụ động">
+                <i class="fas fa-chevron-down" aria-hidden="true"></i>
+            </button>
+
+            <div id="music-panel" style="display:none; position:absolute; top:48px; right:0; width:260px; background:rgba(15, 23, 42, 0.96); backdrop-filter:blur(15px); border:1px solid rgba(255,255,255,0.2); border-radius:16px; padding:14px; z-index: 100; box-shadow: 0 10px 30px rgba(0,0,0,0.5); flex-direction: column; gap: 10px;">
+                <button type="button" onclick="window.stopBgMusic()" style="width:100%; text-align:center; padding:8px; background:rgba(239,68,68,0.2); border:1px solid rgba(239,68,68,0.5); border-radius:8px; color:#fca5a5; cursor:pointer; font-size:0.85rem; font-weight:600; transition:0.2s;">
+                    <i class="fas fa-stop-circle" aria-hidden="true"></i> Tắt nhạc nền
+                </button>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <i class="fas fa-volume-down" aria-hidden="true" style="font-size:0.8rem; opacity:0.7; color:#fff;"></i>
+                    <input type="range" id="bg-music-vol" aria-label="Âm lượng nhạc nền" min="0" max="1" step="0.1" value="0.5" style="flex:1; height:4px;" oninput="window.setBgVolume(this.value)">
+                    <i class="fas fa-volume-up" aria-hidden="true" style="font-size:0.8rem; opacity:0.7; color:#fff;"></i>
                 </div>
                 <hr style="border:0; border-top:1px solid rgba(255,255,255,0.1); width:100%;">
                 
-                <div id="playlist-container" style="display:flex; flex-direction:column; gap:5px; max-height:150px; overflow-y:auto;">
-                    </div>
+                <div id="playlist-container" style="display:flex; flex-direction:column; gap:5px; max-height:150px; overflow-y:auto;"></div>
             </div>
+        </div>
+    </div>
+
+    <div class="listen-config-bar" role="toolbar" aria-label="Tùy chọn nguồn từ và kiểu nghe thụ động">
+        <div class="listen-seg-group" role="group" aria-label="Kiểu phát âm thanh">
+            <button type="button" class="listen-seg-btn active" data-listen-mode="sentence" aria-pressed="true" onclick="window.setListenMode('sentence')">
+                <i class="fas fa-comments" aria-hidden="true"></i> Câu thông dụng
+            </button>
+            <button type="button" class="listen-seg-btn" data-listen-mode="both" aria-pressed="false" onclick="window.setListenMode('both')">
+                Từ + Câu
+            </button>
+            <button type="button" class="listen-seg-btn" data-listen-mode="word" aria-pressed="false" onclick="window.setListenMode('word')">
+                Chỉ từ vựng
+            </button>
+        </div>
+
+        <div class="listen-secondary-row">
+            <div class="listen-seg-group compact" role="group" aria-label="Nguồn từ vựng">
+                <button type="button" class="listen-seg-btn" id="btn-source-learning" data-listen-source="learning" aria-pressed="false" onclick="window.setListenSource('learning')">
+                    Từ đang học <span id="listen-count-learning" class="listen-count-tag">0</span>
+                </button>
+                <button type="button" class="listen-seg-btn" id="btn-source-topic" data-listen-source="topic" aria-pressed="false" onclick="window.setListenSource('topic')">
+                    Chủ đề này <span id="listen-count-topic" class="listen-count-tag">0</span>
+                </button>
+            </div>
+
+            <button type="button" class="listen-mini-toggle" id="btn-listen-repeat" aria-pressed="false" onclick="window.toggleListenRepeat()" title="Đọc lại câu ngôn ngữ đang học lần 2 sau nghĩa Tiếng Việt">
+                <i class="fas fa-repeat" aria-hidden="true"></i> Lặp 2x
+            </button>
+
+            <button type="button" class="listen-mini-toggle" id="btn-listen-speed" onclick="window.cycleListenSpeed()" aria-label="Đổi tốc độ đọc">
+                <i class="fas fa-gauge-high" aria-hidden="true"></i> <span id="listen-speed-label">1.0x</span>
+            </button>
         </div>
     </div>
 
@@ -2663,17 +2702,27 @@ body {
         <source src="" type="audio/mpeg">
     </audio>
 
-    <div style="position:relative; z-index:2; flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; max-width:400px; padding:20px; margin: 0 auto;">
+    <div class="listen-stage">
         
-        <div id="listen-artwork-wrap" style="width:280px; height:280px; border-radius:20px; box-shadow:0 20px 50px rgba(0,0,0,0.5); overflow:hidden; margin-bottom:40px; position:relative; background:#1e293b;">
-            <img id="listen-img" src="" style="width:100%; height:100%; object-fit:cover; transition:transform 10s ease;">
+        <div id="listen-artwork-wrap">
+            <img id="listen-img" src="" alt="Hình minh họa từ vựng" style="width:100%; height:100%; object-fit:cover; transition:transform 10s ease;">
+            <div id="listen-phase-badge" class="listen-phase-badge" aria-live="polite">
+                <i class="fas fa-wave-square" aria-hidden="true"></i> Sẵn sàng
+            </div>
         </div>
 
-        <div style="text-align:center; margin-bottom:30px; width:100%;">
-            <h2 id="listen-word" style="font-size:2.2rem; font-weight:800; color:white; margin-bottom:5px; text-shadow:0 2px 10px rgba(0,0,0,0.5);">Loading...</h2>
-            <p id="listen-meaning" style="font-size:1.1rem; color:rgba(255,255,255,0.7); font-weight:500;">...</p>
+        <div class="listen-text-area">
+            <div id="listen-word-chip" class="listen-word-chip" style="display:none;">
+                <span id="listen-chip-word"></span>
+                <span class="listen-chip-dot" aria-hidden="true">·</span>
+                <span id="listen-chip-meaning"></span>
+            </div>
+
+            <h2 id="listen-word" class="listen-main-text">Loading...</h2>
+            <p id="listen-meaning" class="listen-sub-text">...</p>
+            <div id="listen-ai-status" class="listen-ai-status" aria-live="polite"></div>
             
-            <div id="audio-visualizer" style="display:flex; justify-content:center; gap:4px; height:20px; margin-top:15px; opacity:0;">
+            <div id="audio-visualizer" aria-hidden="true" style="display:flex; justify-content:center; gap:4px; height:20px; margin-top:12px; opacity:0;">
                 <div class="bar" style="animation-delay:0.1s"></div>
                 <div class="bar" style="animation-delay:0.2s"></div>
                 <div class="bar" style="animation-delay:0.3s"></div>
@@ -2682,24 +2731,24 @@ body {
             </div>
         </div>
 
-        <div style="width:90%; margin-bottom:40px;">
-            <div style="width:100%; height:4px; background:rgba(255,255,255,0.1); border-radius:2px; overflow:hidden;">
-                <div id="listen-progress" style="width:0%; height:100%; background:#f97316; border-radius:2px; transition:width 0.3s;"></div>
+        <div style="width:92%; margin-bottom:24px;">
+            <div style="width:100%; height:5px; background:rgba(255,255,255,0.12); border-radius:3px; overflow:hidden;">
+                <div id="listen-progress" style="width:0%; height:100%; background:#f97316; border-radius:3px; transition:width 0.3s;"></div>
             </div>
-            <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:0.7rem; color:rgba(255,255,255,0.5);">
-                <span id="listen-current">0:00</span>
-                <span id="listen-total">--:--</span>
+            <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:0.75rem; color:rgba(255,255,255,0.65);">
+                <span>Câu <strong id="listen-current">0</strong> / <span id="listen-total">0</span></span>
+                <span id="listen-source-label">Câu giao tiếp hàng ngày</span>
             </div>
         </div>
 
-        <div style="display:flex; align-items:center; gap:40px;">
-            <button onclick="window.prevListen()" style="background:none; border:none; color:white; font-size:1.8rem; opacity:0.8; cursor:pointer;"><i class="fas fa-step-backward"></i></button>
+        <div style="display:flex; align-items:center; gap:36px;">
+            <button type="button" onclick="window.prevListen()" class="listen-nav-btn" aria-label="Câu trước"><i class="fas fa-step-backward" aria-hidden="true"></i></button>
             
-            <button onclick="window.toggleListenState()" id="btn-play-pause" style="width:70px; height:70px; border-radius:50%; background:#f97316; border:none; color:white; font-size:2rem; box-shadow:0 10px 30px rgba(249, 115, 22, 0.4); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:transform 0.2s;">
-                <i class="fas fa-pause"></i>
+            <button type="button" onclick="window.toggleListenState()" id="btn-play-pause" aria-label="Tạm dừng hoặc phát tiếp" style="width:68px; height:68px; border-radius:50%; background:#f97316; border:none; color:white; font-size:1.85rem; box-shadow:0 10px 30px rgba(249, 115, 22, 0.4); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:transform 0.2s;">
+                <i class="fas fa-pause" aria-hidden="true"></i>
             </button>
             
-            <button onclick="window.nextListen()" style="background:none; border:none; color:white; font-size:1.8rem; opacity:0.8; cursor:pointer;"><i class="fas fa-step-forward"></i></button>
+            <button type="button" onclick="window.nextListen()" class="listen-nav-btn" aria-label="Câu tiếp theo"><i class="fas fa-step-forward" aria-hidden="true"></i></button>
         </div>
     </div>
     
@@ -7507,10 +7556,16 @@ window.toggleMusicPanel = function() {
         renderPlaylist();
         panel.style.display = 'flex';
         panel.classList.add('animate__animated', 'animate__fadeInDown');
-        if(btn) btn.style.background = 'rgba(255,255,255,0.3)';
+        if(btn) {
+            btn.style.background = 'rgba(255,255,255,0.3)';
+            btn.setAttribute('aria-expanded', 'true');
+        }
     } else {
         panel.style.display = 'none';
-        if(btn) btn.style.background = 'rgba(255,255,255,0.1)';
+        if(btn) {
+            btn.style.background = 'rgba(255,255,255,0.1)';
+            btn.setAttribute('aria-expanded', 'false');
+        }
     }
 }
 
@@ -7520,10 +7575,11 @@ function renderPlaylist() {
     if(!container) return;
     container.innerHTML = '';
     MUSIC_PLAYLIST.forEach((track, idx) => {
-        const div = document.createElement('div');
+        const div = document.createElement('button');
+        div.type = 'button';
         div.className = `track-item ${idx === currentTrackIdx ? 'active' : ''}`;
         div.onclick = () => window.playTrack(idx);
-        div.innerHTML = `<span>${idx + 1}. ${escapeHtml(track.name)}</span> <i class="fas fa-music track-playing-icon" style="font-size:0.7rem;"></i>`;
+        div.innerHTML = `<span>${idx + 1}. ${escapeHtml(track.name)}</span> <i class="fas fa-music track-playing-icon" aria-hidden="true" style="font-size:0.7rem;"></i>`;
         container.appendChild(div);
     });
 }
@@ -7560,49 +7616,744 @@ window.setBgVolume = function(val) {
     if(bgAudio) bgAudio.volume = val;
 }
 // --- [KẾT THÚC] CODE NHẠC NỀN MỚI ---
+const DAILY_SENTENCE_STORAGE_PREFIX = 'fp_aurora_daily_sent_v1_';
+const DAILY_SENTENCE_BATCH_SIZE = 5;
+const LISTEN_SPEED_OPTIONS = [0.85, 1.0, 1.15];
+const AI_WORKER_URL = 'https://ai-free.ngxuanhai123.workers.dev/v1/chat/completions';
+
+const savedListenRate = parseFloat(localStorage.getItem('fp_aurora_listen_rate') || '1.0');
 let listenState = {
     queue: [],
+    learningWords: [],
+    topicWords: [],
     index: 0,
     isPlaying: false,
     timer: null,
-    currentLangCode: 'en-US' 
+    runId: 0,
+    currentLangCode: 'en-US',
+    mode: ['sentence', 'both', 'word'].includes(localStorage.getItem('fp_aurora_listen_mode'))
+        ? localStorage.getItem('fp_aurora_listen_mode')
+        : 'sentence',
+    source: ['learning', 'topic'].includes(localStorage.getItem('fp_aurora_listen_source'))
+        ? localStorage.getItem('fp_aurora_listen_source')
+        : '',
+    repeatTarget: localStorage.getItem('fp_aurora_listen_repeat') === 'true',
+    rate: LISTEN_SPEED_OPTIONS.includes(savedListenRate) ? savedListenRate : 1.0,
+    variantSeed: 0,
+    lastFocusedEl: null,
+    waitResolve: null,
+    inflightPromises: new Map(),
+    batchAbortController: null
 };
 
-// 1. Cập nhật startListeningMode: Đăng ký Media Session
-window.startListeningMode = async function() {
-    if(!currentTopicKey || !allTopics[currentTopicKey]) {
-        showToast("Vui lòng chọn chủ đề trước!", "error");
+function clearListenTimer() {
+    if (listenState.timer) {
+        clearTimeout(listenState.timer);
+        listenState.timer = null;
+    }
+    if (typeof listenState.waitResolve === 'function') {
+        const resolveFn = listenState.waitResolve;
+        listenState.waitResolve = null;
+        resolveFn();
+    }
+}
+
+function isListenRunActive(runId) {
+    return listenState.isPlaying && listenState.runId === runId;
+}
+
+function getDailySentenceCacheKey(lang = currentLang) {
+    return `${DAILY_SENTENCE_STORAGE_PREFIX}${lang || 'en'}`;
+}
+
+function readDailySentenceCache(lang = currentLang) {
+    return safeParseJSON(localStorage.getItem(getDailySentenceCacheKey(lang)), {}, 'daily sentence cache');
+}
+
+function writeDailySentenceCache(cacheObj, lang = currentLang) {
+    try {
+        const entries = Object.entries(cacheObj || {});
+        if (entries.length > 600) {
+            entries.sort((a, b) => ((b[1] && b[1].ts) || 0) - ((a[1] && a[1].ts) || 0));
+            cacheObj = Object.fromEntries(entries.slice(0, 600));
+        }
+        localStorage.setItem(getDailySentenceCacheKey(lang), JSON.stringify(cacheObj));
+    } catch (e) {
+        console.warn('Could not save daily sentence cache:', e);
+    }
+}
+
+function splitTtsChunks(text, maxLen = 160) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    if (clean.length <= maxLen) return [clean];
+
+    const parts = [];
+    const sentences = clean.split(/(?<=[.!?。！？])\s+/);
+    let current = '';
+
+    const pushCurrent = () => {
+        if (current.trim()) {
+            parts.push(current.trim());
+            current = '';
+        }
+    };
+
+    for (const seg of sentences) {
+        if ((current ? `${current} ${seg}` : seg).length <= maxLen) {
+            current = current ? `${current} ${seg}` : seg;
+            continue;
+        }
+        pushCurrent();
+        if (seg.length <= maxLen) {
+            current = seg;
+            continue;
+        }
+        const words = seg.split(' ');
+        for (const word of words) {
+            if ((current ? `${current} ${word}` : word).length <= maxLen) {
+                current = current ? `${current} ${word}` : word;
+            } else {
+                pushCurrent();
+                if (word.length > maxLen) {
+                    for (let i = 0; i < word.length; i += maxLen) {
+                        parts.push(word.slice(i, i + maxLen));
+                    }
+                } else {
+                    current = word;
+                }
+            }
+        }
+    }
+    pushCurrent();
+    return parts;
+}
+
+function extractAiSentenceBatch(rawContent, words) {
+    const cleanText = String(rawContent || '')
+        .replace(/```json\s*/gi, '')
+        .replace(/```\s*/g, '')
+        .trim();
+
+    let parsed = null;
+    try {
+        parsed = JSON.parse(cleanText);
+    } catch (_) {
+        const objMatch = cleanText.match(/\{[\s\S]*\}/);
+        const arrMatch = cleanText.match(/\[[\s\S]*\]/);
+        const candidate = objMatch ? objMatch[0] : (arrMatch ? arrMatch[0] : '');
+        if (candidate) {
+            try {
+                parsed = JSON.parse(candidate);
+            } catch (_) {}
+        }
+    }
+
+    const rawItems = Array.isArray(parsed)
+        ? parsed
+        : (parsed && Array.isArray(parsed.items)
+            ? parsed.items
+            : (parsed && Array.isArray(parsed.sentences) ? parsed.sentences : []));
+
+    const byWord = new Map();
+    rawItems.forEach((item, idx) => {
+        if (!item || typeof item !== 'object') return;
+        const sent = String(item.sentence || item.target || item.example || '').replace(/^["'“”]|["'“”]$/g, '').trim();
+        const vi = String(item.vi || item.vietnamese || item.translation || '').replace(/^["'“”]|["'“”]$/g, '').trim();
+        if (!sent || !vi) return;
+
+        const keyRaw = String(item.word || item.english || '').trim().toLowerCase();
+        if (keyRaw) byWord.set(keyRaw, { target: sent, vi, src: 'ai' });
+        if (words && words[idx] && words[idx].english) {
+            const fallbackKey = words[idx].english.trim().toLowerCase();
+            if (!byWord.has(fallbackKey)) {
+                byWord.set(fallbackKey, { target: sent, vi, src: 'ai' });
+            }
+        }
+    });
+    return byWord;
+}
+
+function buildDailySentencePrompt(wordBatch, langCode, variantSeed = 0, topicNameHint = '') {
+    const langLabel = langCode === 'id'
+        ? 'Tiếng Indonesia (Bahasa Indonesia)'
+        : 'Tiếng Anh (English)';
+    const sampleSentence = langCode === 'id'
+        ? 'Saya biasanya sarapan jam tujuh pagi sebelum berangkat kerja.'
+        : 'I usually grab a quick breakfast before heading to work.';
+    const sampleVi = 'Tôi thường ăn sáng nhanh trước khi đi làm.';
+    const topicHint = topicNameHint
+        ? `Chủ đề gợi ý: "${topicNameHint.replace(/\.json$/i, '').replace(/_/g, ' ')}". `
+        : '';
+    const listText = wordBatch
+        .map((w, idx) => `${idx + 1}. "${w.english}" (nghĩa: ${w.vietnamese || ''})`)
+        .join('\n');
+    const styleNote = variantSeed > 0
+        ? `Hãy đổi bối cảnh trò chuyện mới tự nhiên khác lần trước (biến thể #${variantSeed}).`
+        : '';
+
+    return {
+        system: `Bạn là giáo viên giao tiếp ${langLabel} thực tế cho người Việt. Trả về DUY NHẤT JSON hợp lệ dạng {"items":[{"word":"...","sentence":"...","vi":"..."}]}. Không markdown, không giải thích thêm.`,
+        user: `${topicHint}Đặt cho MỖI từ bên dưới 1 câu nói thông dụng hàng ngày bằng ${langLabel} dùng trong hội thoại tự nhiên (6-15 từ, tối đa 130 ký tự, có thể chia thì/số cho tự nhiên và lồng thêm từ khác trong nhóm nếu hợp ngữ cảnh), kèm bản dịch Tiếng Việt tự nhiên như văn nói hàng ngày. ${styleNote}
+Ví dụ format: {"items":[{"word":"Breakfast","sentence":"${sampleSentence}","vi":"${sampleVi}"}]}
+
+Danh sách từ:
+${listText}`
+    };
+}
+
+async function generateDailySentencesBatch(wordBatch, { forceRefresh = false, langCode = currentLang, runId = listenState.runId } = {}) {
+    if (!Array.isArray(wordBatch) || wordBatch.length === 0) return new Map();
+
+    const cache = readDailySentenceCache(langCode);
+    const resultMap = new Map();
+    const missing = [];
+
+    for (const w of wordBatch) {
+        if (!w || !w.english) continue;
+        const normKey = w.english.trim().toLowerCase();
+        const hit = !forceRefresh && cache[normKey];
+        if (hit && hit.target && hit.vi && hit.src === 'ai') {
+            resultMap.set(normKey, hit);
+        } else {
+            missing.push(w);
+        }
+    }
+
+    if (missing.length === 0) return resultMap;
+
+    const controller = new AbortController();
+    listenState.batchAbortController = controller;
+    const timeoutId = setTimeout(() => controller.abort(), 9000);
+
+    try {
+        const topicHint = listenState.source === 'topic' ? currentTopicKey : '';
+        const prompt = buildDailySentencePrompt(missing, langCode, forceRefresh ? listenState.variantSeed : 0, topicHint);
+        const res = await fetch(AI_WORKER_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Client': 'hihi-tuvung'
+            },
+            body: JSON.stringify({
+                messages: [
+                    { role: 'system', content: prompt.system },
+                    { role: 'user', content: prompt.user }
+                ],
+                temperature: forceRefresh ? 0.85 : 0.7,
+                max_tokens: 1400,
+                response_format: { type: 'json_object' }
+            }),
+            signal: controller.signal
+        });
+
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const data = await res.json();
+        const content = data?.choices?.[0]?.message?.content || '';
+        const parsedMap = extractAiSentenceBatch(content, missing);
+
+        if (parsedMap.size > 0) {
+            const latestCache = readDailySentenceCache(langCode);
+            const nowTs = Date.now();
+            for (const w of missing) {
+                const normKey = w.english.trim().toLowerCase();
+                const entry = parsedMap.get(normKey);
+                if (entry) {
+                    const record = {
+                        target: entry.target,
+                        vi: entry.vi,
+                        focusWord: w.english,
+                        src: 'ai',
+                        ts: nowTs
+                    };
+                    latestCache[normKey] = record;
+                    resultMap.set(normKey, record);
+                }
+            }
+            writeDailySentenceCache(latestCache, langCode);
+        }
+    } catch (e) {
+        clearTimeout(timeoutId);
+        if (e && e.name !== 'AbortError') {
+            console.warn('AI daily sentence batch fallback:', e.message || e);
+        }
+    } finally {
+        if (listenState.batchAbortController === controller) {
+            listenState.batchAbortController = null;
+        }
+    }
+
+    if (listenState.runId !== runId && runId !== undefined) return resultMap;
+
+    // Fallback an toàn cho các từ chưa nhận được từ AI (offline / quá hạn)
+    for (const w of missing) {
+        const normKey = w.english.trim().toLowerCase();
+        if (resultMap.has(normKey)) continue;
+
+        const targetFallback = (w.example && String(w.example).trim())
+            ? String(w.example).trim()
+            : (langCode === 'id'
+                ? `Saya sering menggunakan kata ${w.english} setiap hari.`
+                : `I use the word ${w.english} in daily conversation.`);
+
+        let viFallback = translationCache[targetFallback] || '';
+        if (!viFallback || viFallback === 'Không thể dịch tự động.') {
+            const trans = await getTranslation(targetFallback);
+            viFallback = (trans && trans !== 'Không thể dịch tự động.') ? trans : (w.vietnamese || '');
+        }
+        resultMap.set(normKey, {
+            target: targetFallback,
+            vi: viFallback || w.vietnamese || '',
+            focusWord: w.english,
+            src: 'fallback',
+            ts: Date.now()
+        });
+    }
+
+    return resultMap;
+}
+
+async function getDailySentenceForWord(w, options = {}) {
+    if (!w || !w.english) return { target: '', vi: '', src: 'fallback' };
+    const langCode = options.langCode || currentLang;
+    const normKey = w.english.trim().toLowerCase();
+
+    if (!options.forceRefresh) {
+        const cache = readDailySentenceCache(langCode);
+        if (cache[normKey] && cache[normKey].target && cache[normKey].vi && cache[normKey].src === 'ai') {
+            return cache[normKey];
+        }
+    }
+
+    const inflightKey = `${langCode}:${normKey}`;
+    if (!options.forceRefresh && listenState.inflightPromises.has(inflightKey)) {
+        return await listenState.inflightPromises.get(inflightKey);
+    }
+
+    const promise = (async () => {
+        const idx = Math.max(0, listenState.index);
+        const slice = [];
+        const seen = new Set([normKey]);
+        slice.push(w);
+
+        const localCache = readDailySentenceCache(langCode);
+        for (let offset = 1; offset < listenState.queue.length && slice.length < DAILY_SENTENCE_BATCH_SIZE; offset++) {
+            const cand = listenState.queue[(idx + offset) % listenState.queue.length];
+            if (!cand || !cand.english) continue;
+            const ck = cand.english.trim().toLowerCase();
+            if (seen.has(ck)) continue;
+            const cachedHit = !options.forceRefresh && localCache[ck] && localCache[ck].src === 'ai';
+            if (!cachedHit) {
+                seen.add(ck);
+                slice.push(cand);
+            }
+        }
+
+        const batchResult = await generateDailySentencesBatch(slice, {
+            forceRefresh: !!options.forceRefresh,
+            langCode,
+            runId: options.runId
+        });
+        return batchResult.get(normKey) || {
+            target: w.example || w.english,
+            vi: w.vietnamese || '',
+            focusWord: w.english,
+            src: 'fallback'
+        };
+    })();
+
+    for (const [k] of listenState.inflightPromises) {
+        if (k === inflightKey) listenState.inflightPromises.delete(k);
+    }
+    listenState.inflightPromises.set(inflightKey, promise);
+    try {
+        return await promise;
+    } finally {
+        listenState.inflightPromises.delete(inflightKey);
+    }
+}
+
+function prefetchNextDailyBatch(startIdx, runId) {
+    if (!isListenRunActive(runId) || listenState.mode === 'word') return;
+    if (!Array.isArray(listenState.queue) || listenState.queue.length === 0) return;
+
+    const cache = readDailySentenceCache(currentLang);
+    const batch = [];
+    const seen = new Set();
+
+    for (let i = 0; i < Math.min(listenState.queue.length, 8) && batch.length < DAILY_SENTENCE_BATCH_SIZE; i++) {
+        const w = listenState.queue[(startIdx + i) % listenState.queue.length];
+        if (!w || !w.english) continue;
+        const k = w.english.trim().toLowerCase();
+        if (seen.has(k) || listenState.inflightPromises.has(`${currentLang}:${k}`)) continue;
+        if (!cache[k] || cache[k].src !== 'ai') {
+            seen.add(k);
+            batch.push(w);
+        }
+    }
+
+    if (batch.length > 0) {
+        generateDailySentencesBatch(batch, { langCode: currentLang, runId }).catch(() => {});
+    }
+}
+
+function collectPassiveWordPools() {
+    const learningWords = [];
+    const seenLearning = new Set();
+    const dailySet = new Set(Array.isArray(dailyTracking?.learnedWords) ? dailyTracking.learnedWords : []);
+
+    Object.keys(allTopics || {}).forEach((topicKey) => {
+        const topic = allTopics[topicKey];
+        if (!topic || !Array.isArray(topic.words)) return;
+        topic.words.forEach((w) => {
+            if (!w || !w.english) return;
+            const k = getWordKey(w);
+            if (!seenLearning.has(k) && ((srsData[k] && !masteredWords[k]) || (dailySet.has(k) && !masteredWords[k]))) {
+                seenLearning.add(k);
+                learningWords.push(w);
+            }
+        });
+    });
+
+    // Ưu tiên từ cần ôn gấp / mới học gần đây
+    learningWords.sort((a, b) => {
+        const sa = srsData[getWordKey(a)]?.nextReview ?? Number.MAX_SAFE_INTEGER;
+        const sb = srsData[getWordKey(b)]?.nextReview ?? Number.MAX_SAFE_INTEGER;
+        return sa - sb;
+    });
+
+    const topicWords = (currentTopicKey && allTopics[currentTopicKey] && Array.isArray(allTopics[currentTopicKey].words))
+        ? [...allTopics[currentTopicKey].words]
+        : [];
+
+    return { learningWords, topicWords };
+}
+
+function updateListenControlsUI() {
+    document.querySelectorAll('[data-listen-mode]').forEach((btn) => {
+        const active = btn.getAttribute('data-listen-mode') === listenState.mode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+    });
+
+    document.querySelectorAll('[data-listen-source]').forEach((btn) => {
+        const active = btn.getAttribute('data-listen-source') === listenState.source;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+    });
+
+    const learnCountEl = document.getElementById('listen-count-learning');
+    const topicCountEl = document.getElementById('listen-count-topic');
+    if (learnCountEl) learnCountEl.textContent = String(listenState.learningWords.length);
+    if (topicCountEl) topicCountEl.textContent = String(listenState.topicWords.length);
+
+    const learnBtn = document.getElementById('btn-source-learning');
+    if (learnBtn) {
+        learnBtn.disabled = listenState.learningWords.length === 0;
+        learnBtn.style.opacity = listenState.learningWords.length === 0 ? '0.45' : '1';
+    }
+    const topicBtn = document.getElementById('btn-source-topic');
+    if (topicBtn) {
+        topicBtn.disabled = listenState.topicWords.length === 0;
+        topicBtn.style.opacity = listenState.topicWords.length === 0 ? '0.45' : '1';
+    }
+
+    const repeatBtn = document.getElementById('btn-listen-repeat');
+    if (repeatBtn) {
+        repeatBtn.classList.toggle('active', listenState.repeatTarget);
+        repeatBtn.setAttribute('aria-pressed', String(listenState.repeatTarget));
+    }
+
+    const speedLabel = document.getElementById('listen-speed-label');
+    if (speedLabel) speedLabel.textContent = `${listenState.rate.toFixed(listenState.rate === 1 ? 1 : 2)}x`;
+
+    const langPill = document.getElementById('listen-lang-pill');
+    if (langPill) {
+        const langCfg = LANG_CONFIG[currentLang] || LANG_CONFIG.en;
+        langPill.textContent = `${langCfg.flag} ${langCfg.label} ↔ 🇻🇳 Việt`;
+    }
+
+    const sourceLabel = document.getElementById('listen-source-label');
+    if (sourceLabel) {
+        const srcText = listenState.source === 'learning' ? 'Từ đang học (SRS)' : 'Chủ đề hiện tại';
+        const modeText = listenState.mode === 'sentence'
+            ? 'Câu thông dụng'
+            : (listenState.mode === 'both' ? 'Từ + Câu' : 'Từ vựng');
+        sourceLabel.textContent = `${modeText} · ${srcText}`;
+    }
+
+    const refreshBtn = document.getElementById('btn-listen-refresh');
+    if (refreshBtn) {
+        refreshBtn.style.display = listenState.mode === 'word' ? 'none' : 'inline-flex';
+    }
+}
+
+function setListenPhaseBadge(label, tone = 'idle') {
+    const badge = document.getElementById('listen-phase-badge');
+    const mainEl = document.getElementById('listen-word');
+    const meaningEl = document.getElementById('listen-meaning');
+    if (badge) {
+        badge.className = `listen-phase-badge phase-${tone}`;
+        const icon = tone === 'target'
+            ? 'fa-volume-high'
+            : (tone === 'vi'
+                ? 'fa-language'
+                : (tone === 'loading' ? 'fa-wand-magic-sparkles fa-spin' : 'fa-wave-square'));
+        badge.innerHTML = `<i class="fas ${icon}" aria-hidden="true"></i> <span>${escapeHtml(label)}</span>`;
+    }
+    if (mainEl) mainEl.classList.toggle('is-speaking', tone === 'target');
+    if (meaningEl) meaningEl.classList.toggle('is-speaking', tone === 'vi');
+}
+
+function renderHighlightedSentence(containerEl, sentenceText, focusWord) {
+    if (!containerEl) return;
+    containerEl.innerHTML = '';
+    const text = String(sentenceText || '');
+    const word = String(focusWord || '').trim();
+    if (!word || text.length < word.length) {
+        containerEl.textContent = text;
         return;
     }
-    
-    // BẮT BUỘC: Chuyển sang Google TTS khi nghe thụ động để chạy được nền
-    // Native TTS (SpeechSynthesis) sẽ bị tắt ngay khi khóa màn hình
-    if (config.voiceEngine === 'native') {
-        showToast("Đã tự động chuyển sang giọng Google để chạy nền", "info");
+    const stem = word.length > 4 ? escapeRegex(word.slice(0, -1)) : escapeRegex(word);
+    const exactPattern = new RegExp(`\\b(${escapeRegex(word)}[a-zA-Z]*)\\b`, 'i');
+    const stemPattern = word.length > 4 ? new RegExp(`\\b(${stem}[a-zA-Z]*)\\b`, 'i') : exactPattern;
+    const match = text.match(exactPattern) || text.match(stemPattern);
+    if (!match || match.index === undefined) {
+        containerEl.textContent = text;
+        return;
+    }
+    const idx = match.index;
+    const matchedWord = match[0];
+    if (idx > 0) containerEl.appendChild(document.createTextNode(text.slice(0, idx)));
+    const mark = document.createElement('mark');
+    mark.className = 'listen-focus-highlight';
+    mark.textContent = matchedWord;
+    containerEl.appendChild(mark);
+    if (idx + matchedWord.length < text.length) {
+        containerEl.appendChild(document.createTextNode(text.slice(idx + matchedWord.length)));
+    }
+}
+
+window.setListenMode = function(mode) {
+    if (!['sentence', 'both', 'word'].includes(mode)) return;
+    listenState.mode = mode;
+    try { localStorage.setItem('fp_aurora_listen_mode', mode); } catch (_) {}
+    updateListenControlsUI();
+    stopGlobalAudio();
+    clearListenTimer();
+    if (listenState.batchAbortController) {
+        try { listenState.batchAbortController.abort(); } catch (_) {}
+    }
+    listenState.runId++;
+    if (!listenState.isPlaying) {
+        listenState.isPlaying = true;
+        const btn = document.getElementById('btn-play-pause');
+        if (btn) btn.innerHTML = '<i class="fas fa-pause" aria-hidden="true"></i>';
+        setMediaPlaybackState('playing');
+    }
+    playListenLoop(listenState.runId);
+};
+
+window.setListenSource = function(source) {
+    const pools = collectPassiveWordPools();
+    listenState.learningWords = pools.learningWords;
+    listenState.topicWords = pools.topicWords;
+
+    const chosenList = source === 'learning' ? pools.learningWords : pools.topicWords;
+    if (chosenList.length === 0) {
+        showToast(source === 'learning'
+            ? 'Bạn chưa có từ đang học trong SRS. Hãy học vài từ trước nhé!'
+            : 'Chủ đề hiện tại chưa tải xong từ vựng.', 'info');
+        return;
     }
 
-    const langCfg = LANG_CONFIG[currentLang];
-    listenState.currentLangCode = langCfg.tts; 
-    
-    const words = [...allTopics[currentTopicKey].words];
-    if(words.length === 0) return showToast("Chủ đề trống!", "error");
-    
-    words.sort(() => Math.random() - 0.5);
+    listenState.source = source;
+    try { localStorage.setItem('fp_aurora_listen_source', source); } catch (_) {}
 
+    const shuffled = [...chosenList].sort(() => Math.random() - 0.5);
+    listenState.queue = shuffled;
+    listenState.index = 0;
+    updateListenControlsUI();
+
+    stopGlobalAudio();
+    clearListenTimer();
+    listenState.runId++;
+    listenState.isPlaying = true;
+    const btn = document.getElementById('btn-play-pause');
+    if (btn) btn.innerHTML = '<i class="fas fa-pause" aria-hidden="true"></i>';
+    setMediaPlaybackState('playing');
+    playListenLoop(listenState.runId);
+};
+
+window.toggleListenRepeat = function() {
+    listenState.repeatTarget = !listenState.repeatTarget;
+    try { localStorage.setItem('fp_aurora_listen_repeat', String(listenState.repeatTarget)); } catch (_) {}
+    updateListenControlsUI();
+    showToast(listenState.repeatTarget ? 'Bật: Đọc lặp 2 lượt ngôn ngữ đang học' : 'Tắt lặp 2 lượt', 'info');
+};
+
+window.cycleListenSpeed = function() {
+    const curIdx = LISTEN_SPEED_OPTIONS.indexOf(listenState.rate);
+    listenState.rate = LISTEN_SPEED_OPTIONS[(curIdx + 1) % LISTEN_SPEED_OPTIONS.length];
+    try { localStorage.setItem('fp_aurora_listen_rate', String(listenState.rate)); } catch (_) {}
+    if (ttsPlayer && !ttsPlayer.paused) {
+        try { ttsPlayer.playbackRate = listenState.rate; } catch (_) {}
+    }
+    updateListenControlsUI();
+};
+
+window.regenerateDailySentences = async function() {
+    if (!listenState.queue || listenState.queue.length === 0 || listenState.mode === 'word') return;
+    listenState.variantSeed = Date.now() % 100000;
+
+    // Xóa cache AI của các từ trong hàng đợi hiện tại để tạo câu giao tiếp mới
+    const cache = readDailySentenceCache(currentLang);
+    listenState.queue.forEach((w) => {
+        if (w && w.english) delete cache[w.english.trim().toLowerCase()];
+    });
+    writeDailySentenceCache(cache, currentLang);
+
+    stopGlobalAudio();
+    clearListenTimer();
+    if (listenState.batchAbortController) {
+        try { listenState.batchAbortController.abort(); } catch (_) {}
+    }
+    listenState.runId++;
+    listenState.isPlaying = true;
+    const btn = document.getElementById('btn-play-pause');
+    if (btn) btn.innerHTML = '<i class="fas fa-pause" aria-hidden="true"></i>';
+    setMediaPlaybackState('playing');
+    showToast('Đang tạo bộ câu giao tiếp hàng ngày mới...', 'info');
+    playListenLoop(listenState.runId, { forceRefresh: true });
+};
+
+function speakListenNative(text, langCode, rate = 1.0, runId = listenState.runId) {
+    return new Promise((resolve) => {
+        if (!isListenRunActive(runId) || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+            resolve();
+            return;
+        }
+        let settled = false;
+        let timer = null;
+        const done = () => {
+            if (settled) return;
+            settled = true;
+            if (timer) {
+                clearTimeout(timer);
+                timer = null;
+            }
+            if (activeAudioCleanup === abortNative) activeAudioCleanup = null;
+            resolve();
+        };
+        const abortNative = () => {
+            try { window.speechSynthesis.cancel(); } catch (_) {}
+            done();
+        };
+
+        const shortLang = String(langCode || 'en-US').split('-')[0].toLowerCase();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = langCode || 'en-US';
+        const voices = window.speechSynthesis.getVoices();
+        utterance.voice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(shortLang) && v.name.includes('Google')) ||
+            voices.find(v => v.lang && v.lang.toLowerCase().startsWith(shortLang) && v.name.includes('Natural')) ||
+            voices.find(v => v.lang && v.lang.toLowerCase().startsWith(shortLang)) ||
+            null;
+        utterance.rate = Math.min(1.5, Math.max(0.7, rate || 1.0));
+        utterance.onend = done;
+        utterance.onerror = done;
+
+        activeAudioCleanup = abortNative;
+        const safetyMs = Math.max(4500, Math.min(25000, String(text || '').length * 240 + 3500));
+        timer = setTimeout(done, safetyMs);
+        try {
+            window.speechSynthesis.cancel();
+            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            window.speechSynthesis.speak(utterance);
+        } catch (_) {
+            done();
+        }
+    });
+}
+
+async function speakListenSegment(text, langCode, runId) {
+    if (!isListenRunActive(runId) || !text || !String(text).trim()) return;
+    const rate = listenState.rate || 1.0;
+
+    if (config.voiceEngine !== 'native') {
+        try {
+            await processOnlineTTS(text, langCode, rate);
+            return;
+        } catch (err) {
+            if (err && err.aborted) throw err;
+            if (!isListenRunActive(runId)) throw Object.assign(new Error('AudioPlaybackAborted'), { aborted: true });
+            // Nếu tab đang hiển thị và online TTS lỗi tạm thời, fallback giọng máy đúng ngôn ngữ
+            if (document.visibilityState === 'visible' && window.speechSynthesis) {
+                await speakListenNative(text, langCode, rate, runId);
+                return;
+            }
+            throw err;
+        }
+    }
+
+    await speakListenNative(text, langCode, rate, runId);
+}
+
+// 1. Cập nhật startListeningMode: Hỗ trợ câu thông dụng từ đang học + Media Session
+window.startListeningMode = async function() {
+    const pools = collectPassiveWordPools();
+    listenState.learningWords = pools.learningWords;
+    listenState.topicWords = pools.topicWords;
+
+    if (pools.learningWords.length === 0 && pools.topicWords.length === 0) {
+        showToast("Vui lòng chọn chủ đề hoặc học ít nhất 1 từ trước!", "error");
+        return;
+    }
+
+    // Chọn nguồn mặc định thông minh: ưu tiên "Từ đang học" nếu có
+    let chosenSource = listenState.source;
+    if (!chosenSource) {
+        chosenSource = pools.learningWords.length > 0 ? 'learning' : 'topic';
+    } else if (chosenSource === 'learning' && pools.learningWords.length === 0) {
+        chosenSource = 'topic';
+    } else if (chosenSource === 'topic' && pools.topicWords.length === 0) {
+        chosenSource = 'learning';
+    }
+    listenState.source = chosenSource;
+
+    const baseWords = chosenSource === 'learning' ? pools.learningWords : pools.topicWords;
+    const words = [...baseWords].sort(() => Math.random() - 0.5);
+
+    if (config.voiceEngine === 'native') {
+        showToast("Đã tự động ưu tiên giọng Online để đọc nền ổn định", "info");
+    }
+
+    const langCfg = LANG_CONFIG[currentLang] || LANG_CONFIG.en;
+    listenState.currentLangCode = langCfg.tts;
     listenState.queue = words;
     listenState.index = 0;
     listenState.isPlaying = true;
+    listenState.runId++;
 
-    // Show UI
+    listenState.lastFocusedEl = document.activeElement;
     const overlay = document.getElementById('listeningOverlay');
     overlay.style.display = 'flex';
     overlay.classList.add('animate__animated', 'animate__fadeIn');
-    
-    // Unlock Audio Context & Setup Media Session
-    if(audioCtx && audioCtx.state === 'suspended') try { await audioCtx.resume(); } catch(e){}
+
+    const btn = document.getElementById('btn-play-pause');
+    if (btn) {
+        btn.innerHTML = '<i class="fas fa-pause" aria-hidden="true"></i>';
+        setTimeout(() => { try { btn.focus(); } catch (_) {} }, 50);
+    }
+    updateListenControlsUI();
+
+    if (audioCtx && audioCtx.state === 'suspended') {
+        try { await audioCtx.resume(); } catch (_) {}
+    }
     setupMediaSession();
-    
-    playListenLoop();
+
+    playListenLoop(listenState.runId);
 };
 
 // Hàm thiết lập Media Session (Để hiện thông báo ngoài màn hình khóa)
@@ -7629,94 +8380,189 @@ function setMediaPlaybackState(state) {
 }
 
 window.closeListeningMode = function() {
-    // 1. Tắt nhạc nền nếu đang chạy
     const bgAudio = document.getElementById('passive-bg-music');
     if(bgAudio) {
         bgAudio.pause();
         currentTrackIdx = -1;
     }
-    // 2. Ẩn panel nhạc
     const panel = document.getElementById('music-panel');
     if(panel) panel.style.display = 'none';
+    const musicBtn = document.getElementById('btn-music-toggle');
+    if (musicBtn) {
+        musicBtn.style.background = 'rgba(255,255,255,0.1)';
+        musicBtn.setAttribute('aria-expanded', 'false');
+    }
 
-    // 3. Logic cũ giữ nguyên
     listenState.isPlaying = false;
-    clearTimeout(listenState.timer);
+    listenState.runId++;
+    clearListenTimer();
+    if (listenState.batchAbortController) {
+        try { listenState.batchAbortController.abort(); } catch (_) {}
+    }
     stopGlobalAudio();
     document.getElementById('listeningOverlay').style.display = 'none';
-    
+    if (listenState.lastFocusedEl && typeof listenState.lastFocusedEl.focus === 'function') {
+        try { listenState.lastFocusedEl.focus(); } catch (_) {}
+        listenState.lastFocusedEl = null;
+    }
     setMediaPlaybackState("none");
 };
 
 window.toggleListenState = function() {
     listenState.isPlaying = !listenState.isPlaying;
+    listenState.runId++;
     const btn = document.getElementById('btn-play-pause');
     const visualizer = document.getElementById('audio-visualizer');
     
     if(listenState.isPlaying) {
-        btn.innerHTML = '<i class="fas fa-pause"></i>';
-        visualizer.style.opacity = '1';
+        if (btn) btn.innerHTML = '<i class="fas fa-pause" aria-hidden="true"></i>';
+        if (visualizer) visualizer.style.opacity = '1';
         setMediaPlaybackState("playing");
-        playListenLoop();
+        playListenLoop(listenState.runId);
     } else {
-        btn.innerHTML = '<i class="fas fa-play"></i>';
-        visualizer.style.opacity = '0';
+        if (btn) btn.innerHTML = '<i class="fas fa-play" aria-hidden="true"></i>';
+        if (visualizer) visualizer.style.opacity = '0';
         setMediaPlaybackState("paused");
         stopGlobalAudio();
-        clearTimeout(listenState.timer);
+        clearListenTimer();
+        setListenPhaseBadge('Đã tạm dừng', 'idle');
     }
 };
 
 window.nextListen = function() {
     stopGlobalAudio();
-    clearTimeout(listenState.timer);
-    listenState.index++;
-    if(listenState.index >= listenState.queue.length) listenState.index = 0;
-    playListenLoop();
+    clearListenTimer();
+    listenState.runId++;
+    if (!listenState.queue.length) return;
+    listenState.index = (listenState.index + 1) % listenState.queue.length;
+    if (!listenState.isPlaying) {
+        listenState.isPlaying = true;
+        const btn = document.getElementById('btn-play-pause');
+        if (btn) btn.innerHTML = '<i class="fas fa-pause" aria-hidden="true"></i>';
+        setMediaPlaybackState('playing');
+    }
+    playListenLoop(listenState.runId);
 };
 
 window.prevListen = function() {
     stopGlobalAudio();
-    clearTimeout(listenState.timer);
-    listenState.index--;
-    if(listenState.index < 0) listenState.index = listenState.queue.length - 1;
-    playListenLoop();
-};
-async function playListenLoop() {
-    if(!listenState.isPlaying) return;
-    
-    const w = listenState.queue[listenState.index];
-    if(!w) return;
-
-    // --- Cập nhật UI ---
-    document.getElementById('listen-word').innerText = w.english;
-    document.getElementById('listen-meaning').innerText = w.vietnamese;
-    document.getElementById('listen-current').innerText = (listenState.index + 1);
-    document.getElementById('listen-total').innerText = listenState.queue.length;
-    const pct = ((listenState.index + 1) / listenState.queue.length) * 100;
-    document.getElementById('listen-progress').style.width = pct + '%';
-    document.getElementById('audio-visualizer').style.opacity = '1';
-
-    const imgUrl = imageCache[w.english] || getImageUrl(w.english);
-    const mainImg = document.getElementById('listen-img');
-    const bgImg = document.getElementById('listen-bg-blur');
-    
-    if(mainImg) {
-        mainImg.src = imgUrl;
-        mainImg.style.transform = 'scale(1.1)';
-        setTimeout(() => mainImg.style.transform = 'scale(1)', 5000);
+    clearListenTimer();
+    listenState.runId++;
+    if (!listenState.queue.length) return;
+    listenState.index = (listenState.index - 1 + listenState.queue.length) % listenState.queue.length;
+    if (!listenState.isPlaying) {
+        listenState.isPlaying = true;
+        const btn = document.getElementById('btn-play-pause');
+        if (btn) btn.innerHTML = '<i class="fas fa-pause" aria-hidden="true"></i>';
+        setMediaPlaybackState('playing');
     }
-    if(bgImg) bgImg.style.backgroundImage = `url('${imgUrl}')`;
+    playListenLoop(listenState.runId);
+};
 
-    // --- Cập nhật Màn hình khóa (Media Session) ---
+async function playListenLoop(expectedRunId = listenState.runId, options = {}) {
+    if (!isListenRunActive(expectedRunId)) return;
+
+    const w = listenState.queue[listenState.index];
+    if (!w) return;
+
+    const langCfg = LANG_CONFIG[currentLang] || LANG_CONFIG.en;
+    const isWordOnly = listenState.mode === 'word';
+
+    // Cập nhật tiến độ & ảnh minh họa ngay
+    const curEl = document.getElementById('listen-current');
+    const totEl = document.getElementById('listen-total');
+    const progEl = document.getElementById('listen-progress');
+    const visEl = document.getElementById('audio-visualizer');
+    const chipEl = document.getElementById('listen-word-chip');
+    const chipWordEl = document.getElementById('listen-chip-word');
+    const chipMeaningEl = document.getElementById('listen-chip-meaning');
+    const wordEl = document.getElementById('listen-word');
+    const meaningEl = document.getElementById('listen-meaning');
+    const aiStatusEl = document.getElementById('listen-ai-status');
+
+    if (curEl) curEl.innerText = String(listenState.index + 1);
+    if (totEl) totEl.innerText = String(listenState.queue.length);
+    if (progEl) progEl.style.width = `${((listenState.index + 1) / listenState.queue.length) * 100}%`;
+    if (visEl) visEl.style.opacity = '1';
+
+    const fallbackImgUrl = imageCache[w.english] || getImageUrl(w.english);
+    const applyListenImage = (url) => {
+        if (!isListenRunActive(expectedRunId)) return;
+        const mainImg = document.getElementById('listen-img');
+        const bgImg = document.getElementById('listen-bg-blur');
+        if (mainImg) {
+            mainImg.src = url;
+            mainImg.style.transform = 'scale(1.08)';
+            setTimeout(() => {
+                if (isListenRunActive(expectedRunId) && mainImg) mainImg.style.transform = 'scale(1)';
+            }, 5000);
+        }
+        if (bgImg) bgImg.style.backgroundImage = `url("${encodeURI(url)}")`;
+    };
+    applyListenImage(fallbackImgUrl);
+    if (!imageCache[w.english]) {
+        fetchPexelsImage(w.english).then((betterUrl) => {
+            if (betterUrl && betterUrl !== fallbackImgUrl && listenState.queue[listenState.index] === w) {
+                applyListenImage(betterUrl);
+            }
+        }).catch(() => {});
+    }
+
+    let sentenceEntry = { target: w.english, vi: w.vietnamese, src: 'word' };
+
+    if (!isWordOnly) {
+        if (chipEl && chipWordEl && chipMeaningEl) {
+            chipEl.style.display = 'inline-flex';
+            chipWordEl.textContent = w.english;
+            chipMeaningEl.textContent = w.vietnamese;
+        }
+        if (wordEl) {
+            wordEl.classList.add('is-sentence');
+            wordEl.textContent = w.example || `${w.english}...`;
+        }
+        if (meaningEl) meaningEl.textContent = 'Đang soạn câu giao tiếp hàng ngày...';
+        if (aiStatusEl) aiStatusEl.textContent = 'AI đang đặt câu tự nhiên...';
+        setListenPhaseBadge('Đang chuẩn bị câu AI...', 'loading');
+
+        sentenceEntry = await getDailySentenceForWord(w, {
+            forceRefresh: !!options.forceRefresh,
+            langCode: currentLang,
+            runId: expectedRunId
+        });
+        if (!isListenRunActive(expectedRunId)) return;
+
+        // Tải trước lô câu tiếp theo trong nền để chuyển câu không có độ trễ
+        prefetchNextDailyBatch(listenState.index + 1, expectedRunId);
+
+        if (wordEl) {
+            wordEl.classList.add('is-sentence');
+            renderHighlightedSentence(wordEl, sentenceEntry.target, w.english);
+        }
+        if (meaningEl) meaningEl.textContent = sentenceEntry.vi;
+        if (aiStatusEl) {
+            aiStatusEl.textContent = sentenceEntry.src === 'ai'
+                ? 'Câu giao tiếp AI · Xen kẽ song ngữ'
+                : 'Câu ví dụ mẫu · Chế độ dự phòng';
+        }
+    } else {
+        if (chipEl) chipEl.style.display = 'none';
+        if (wordEl) {
+            wordEl.classList.remove('is-sentence');
+            wordEl.textContent = w.english;
+        }
+        if (meaningEl) meaningEl.textContent = w.vietnamese;
+        if (aiStatusEl) aiStatusEl.textContent = '';
+    }
+
+    // Cập nhật Màn hình khóa (Media Session)
     if ('mediaSession' in navigator && 'MediaMetadata' in window) {
         try {
             navigator.mediaSession.metadata = new MediaMetadata({
-                title: w.english,
-                artist: w.vietnamese,
-                album: 'Laterano Vocabulary Passive',
+                title: isWordOnly ? w.english : sentenceEntry.target,
+                artist: isWordOnly ? w.vietnamese : `${w.english} · ${sentenceEntry.vi}`,
+                album: isWordOnly ? 'Laterano · Từ Vựng' : 'Laterano · Câu Giao Tiếp Thụ Động',
                 artwork: [
-                    { src: imgUrl, sizes: '512x512', type: 'image/jpeg' }
+                    { src: imageCache[w.english] || fallbackImgUrl, sizes: '512x512', type: 'image/jpeg' }
                 ]
             });
         } catch (e) {
@@ -7725,39 +8571,101 @@ async function playListenLoop() {
     }
 
     try {
-        // A. Đọc từ gốc (Dùng processOnlineTTS để chạy được nền)
-        // --- SỬA LỖI TẠI ĐÂY ---
-        await processOnlineTTS(w.english, listenState.currentLangCode);
-        
-        // Nghỉ 1.5s
-        await waitPromise(1500);
-        
-        // B. Đọc nghĩa tiếng Việt
-        // --- SỬA LỖI TẠI ĐÂY ---
-        await processOnlineTTS(w.vietnamese, 'vi-VN'); 
-        
-        // Nghỉ 1s
-        await waitPromise(1000);
-        
-        // Next loop
-        if(listenState.isPlaying) {
-            listenState.index++;
-            if(listenState.index >= listenState.queue.length) listenState.index = 0;
-            playListenLoop();
+        if (listenState.mode === 'sentence') {
+            setListenPhaseBadge(`${langCfg.flag} Đang đọc ${langCfg.label}`, 'target');
+            await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            await waitPromise(900, expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            setListenPhaseBadge('🇻🇳 Đang đọc Tiếng Việt', 'vi');
+            await speakListenSegment(sentenceEntry.vi, 'vi-VN', expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            if (listenState.repeatTarget) {
+                await waitPromise(750, expectedRunId);
+                if (!isListenRunActive(expectedRunId)) return;
+                setListenPhaseBadge(`${langCfg.flag} Nhắc lại ${langCfg.label}`, 'target');
+                await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId);
+                if (!isListenRunActive(expectedRunId)) return;
+            }
+
+            await waitPromise(1200, expectedRunId);
+        } else if (listenState.mode === 'both') {
+            setListenPhaseBadge(`${langCfg.flag} Từ vựng`, 'target');
+            await speakListenSegment(w.english, listenState.currentLangCode, expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            await waitPromise(600, expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            setListenPhaseBadge('🇻🇳 Nghĩa từ', 'vi');
+            await speakListenSegment(w.vietnamese, 'vi-VN', expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            await waitPromise(750, expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            setListenPhaseBadge(`${langCfg.flag} Câu giao tiếp`, 'target');
+            await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            await waitPromise(900, expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            setListenPhaseBadge('🇻🇳 Dịch câu', 'vi');
+            await speakListenSegment(sentenceEntry.vi, 'vi-VN', expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            if (listenState.repeatTarget) {
+                await waitPromise(750, expectedRunId);
+                if (!isListenRunActive(expectedRunId)) return;
+                setListenPhaseBadge(`${langCfg.flag} Nhắc lại câu`, 'target');
+                await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId);
+                if (!isListenRunActive(expectedRunId)) return;
+            }
+
+            await waitPromise(1200, expectedRunId);
+        } else {
+            setListenPhaseBadge(`${langCfg.flag} Đang đọc ${langCfg.label}`, 'target');
+            await speakListenSegment(w.english, listenState.currentLangCode, expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            await waitPromise(1200, expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            setListenPhaseBadge('🇻🇳 Đang đọc Tiếng Việt', 'vi');
+            await speakListenSegment(w.vietnamese, 'vi-VN', expectedRunId);
+            if (!isListenRunActive(expectedRunId)) return;
+
+            await waitPromise(1000, expectedRunId);
         }
-        
+
+        if (isListenRunActive(expectedRunId)) {
+            listenState.index = (listenState.index + 1) % listenState.queue.length;
+            playListenLoop(expectedRunId);
+        }
     } catch (e) {
+        if ((e && e.aborted) || !isListenRunActive(expectedRunId)) return;
         console.log("Audio interrupted or background throttled", e);
-        // Retry logic nếu bị ngắt quãng do mạng hoặc tắt màn hình quá lâu
-        if(listenState.isPlaying) {
-             setTimeout(playListenLoop, 1000);
-        }
+        setListenPhaseBadge('Đang kết nối lại âm thanh...', 'idle');
+        setTimeout(() => {
+            if (isListenRunActive(expectedRunId)) {
+                playListenLoop(expectedRunId);
+            }
+        }, 1800);
     }
 }
 
-function waitPromise(ms) {
-    return new Promise(resolve => {
-        listenState.timer = setTimeout(resolve, ms);
+function waitPromise(ms, expectedRunId = listenState.runId) {
+    return new Promise((resolve) => {
+        listenState.waitResolve = resolve;
+        listenState.timer = setTimeout(() => {
+            listenState.timer = null;
+            if (listenState.waitResolve === resolve) listenState.waitResolve = null;
+            resolve();
+        }, ms);
     });
 }
 // Thêm animation xoay đĩa vào CSS động
@@ -7843,7 +8751,7 @@ function getNativeEdgeVoice(langCode) {
 };
 
 // Hàm phát URL âm thanh (Dùng cho Worker và Google)
-function playAudioUrl(url) {
+function playAudioUrl(url, playbackRate = 1.0) {
     return new Promise((resolve, reject) => {
         if (typeof ttsPlayer === 'undefined' || !ttsPlayer) {
             reject(new Error("Audio player không khả dụng"));
@@ -7897,7 +8805,7 @@ function playAudioUrl(url) {
 
         activeAudioCleanup = abortHandler;
         ttsPlayer.src = url;
-        ttsPlayer.playbackRate = 1.0;
+        ttsPlayer.playbackRate = Math.min(1.5, Math.max(0.7, Number(playbackRate) || 1.0));
 
         // Guard chống treo khi kết nối mạng chậm/rớt trước khi bắt đầu phát
         maxTimer = setTimeout(() => {
@@ -8049,8 +8957,8 @@ window.speakText = async function(text, onEnd) {
         window.speakFallback(text, null, safeDone, token);
     }
 };
-// Hàm xử lý luồng Online (Azure Worker -> Google)
-async function processOnlineTTS(text, langCode) {
+// Hàm xử lý luồng Online (Google Translate TTS, tự chia đoạn câu dài)
+async function processOnlineTTS(text, langCode, playbackRate = 1.0) {
     const shortLang = langCode.split('-')[0];
     
     // Lấy giọng từ Config (User chọn) hoặc Mặc định
@@ -8058,38 +8966,29 @@ async function processOnlineTTS(text, langCode) {
     if (config.edgeVoices && config.edgeVoices[shortLang]) {
         selectedVoice = config.edgeVoices[shortLang];
     } else {
-        // Fallback cứng nếu chưa có config
         if (shortLang === 'vi') selectedVoice = 'vi-VN-NamMinhNeural';
         else if (shortLang === 'id') selectedVoice = 'id-ID-ArdiNeural';
         else selectedVoice = 'en-US-ChristopherNeural';
     }
 
-    // Làm sạch tên giọng cho Worker
     if (selectedVoice.includes('(')) {
         const match = selectedVoice.match(/\((.*?)\)/);
         if (match && match[1]) selectedVoice = match[1].replace(', ', '-');
     }
 
-    // -----------------------------------------------------
-    // ƯU TIÊN 2: GỌI GOOGLE TRANSLATE TTS
-    // -----------------------------------------------------
-
-    // -----------------------------------------------------
-    // ƯU TIÊN 3: GỌI GOOGLE TRANSLATE (DỰ PHÒNG)
-    // -----------------------------------------------------
     try {
-        console.log("🔄 Đang chuyển sang Google TTS...");
         let gLang = shortLang;
-        if (langCode === 'id-ID') gLang = 'id'; // Fix mã ngôn ngữ cho Google
+        if (langCode === 'id-ID') gLang = 'id';
 
-        const googleUrl = `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=${gLang}&dt=t&q=${encodeURIComponent(text)}`;
-        await playAudioUrl(googleUrl);
-        console.log("✅ Google TTS thành công!");
-        
+        const chunks = splitTtsChunks(text, 160);
+        for (const chunk of chunks) {
+            const googleUrl = `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=${gLang}&dt=t&q=${encodeURIComponent(chunk)}`;
+            await playAudioUrl(googleUrl, playbackRate);
+        }
     } catch (errGoogle) {
         if (errGoogle && errGoogle.aborted) throw errGoogle;
         console.error("❌ Google TTS cũng thất bại:", errGoogle);
-        throw new Error("All Online TTS Failed"); // Ném lỗi để kích hoạt Bước 4 (Native)
+        throw new Error("All Online TTS Failed");
     }
 }
 
@@ -8113,23 +9012,279 @@ window.speakWord = function(e, onEnd) {
         min-height: 100dvh;
         overflow-y: auto !important;
         overscroll-behavior: contain;
-        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: max(14px, env(safe-area-inset-bottom, 0px));
+        padding-left: env(safe-area-inset-left, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+    }
+    #listeningOverlay :where(button, input):focus-visible {
+        outline: 3px solid #fb923c;
+        outline-offset: 2px;
+    }
+    .listen-topbar {
+        position: relative;
+        z-index: 10;
+        width: 100%;
+        padding: 14px 18px 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .listen-header-brand {
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.9rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        min-inline-size: 0;
+    }
+    .listen-lang-badge {
+        font-size: 0.72rem;
+        font-weight: 700;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        color: #f8fafc;
+    }
+    .listen-topbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        position: relative;
+        flex-wrap: wrap;
+    }
+    .listen-icon-btn {
+        min-inline-size: 36px;
+        min-block-size: 36px;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .listen-icon-btn:hover { background: rgba(255, 255, 255, 0.2); }
+    .listen-icon-btn:active { transform: scale(0.96); }
+    .listen-config-bar {
+        position: relative;
+        z-index: 6;
+        width: 100%;
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 4px 16px 6px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+    }
+    .listen-seg-group {
+        display: inline-flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.7);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        max-width: 100%;
+    }
+    .listen-secondary-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        gap: 6px;
+        max-width: 100%;
+    }
+    .listen-seg-btn, .listen-mini-toggle {
+        min-block-size: 32px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.78);
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        transition: 0.15s ease;
+    }
+    .listen-mini-toggle {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: rgba(255, 255, 255, 0.15);
+    }
+    .listen-seg-btn.active, .listen-mini-toggle.active {
+        background: #f97316;
+        color: #fff;
+        border-color: rgba(255, 255, 255, 0.28);
+        box-shadow: 0 3px 10px rgba(249, 115, 22, 0.35);
+    }
+    .listen-count-tag {
+        padding: 1px 6px;
+        border-radius: 999px;
+        font-size: 0.68rem;
+        background: rgba(15, 23, 42, 0.45);
+        color: #fff;
+    }
+    .listen-stage {
+        position: relative;
+        z-index: 2;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        max-width: 540px;
+        padding: 10px 18px 18px;
+        margin: 0 auto;
     }
     #listen-artwork-wrap {
-        width: clamp(190px, 72vw, 280px) !important;
-        height: clamp(190px, 42dvh, 280px) !important;
-        margin-bottom: clamp(18px, 5dvh, 40px) !important;
+        width: clamp(150px, 46vw, 220px) !important;
+        height: clamp(150px, 28dvh, 220px) !important;
+        margin-bottom: clamp(14px, 3dvh, 24px) !important;
+        border-radius: 20px;
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+        overflow: hidden;
+        position: relative;
+        background: #1e293b;
+        flex-shrink: 0;
+    }
+    .listen-phase-badge {
+        position: absolute;
+        left: 50%;
+        bottom: 10px;
+        transform: translateX(-50%);
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: #f8fafc;
+        background: rgba(15, 23, 42, 0.86);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(8px);
+        white-space: nowrap;
+        max-width: 92%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .listen-phase-badge.phase-target { background: rgba(249, 115, 22, 0.92); color: #fff; }
+    .listen-phase-badge.phase-vi { background: rgba(14, 165, 233, 0.92); color: #fff; }
+    .listen-phase-badge.phase-loading { background: rgba(139, 92, 246, 0.92); color: #fff; }
+    .listen-text-area {
+        text-align: center;
+        margin-bottom: 18px;
+        width: 100%;
+        overflow-wrap: break-word;
+    }
+    .listen-word-chip {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: #fde68a;
+        font-size: 0.8rem;
+        font-weight: 700;
+        margin-bottom: 10px;
+        max-width: 100%;
+    }
+    #listen-chip-meaning { color: rgba(255, 255, 255, 0.82); font-weight: 500; }
+    .listen-main-text {
+        font-size: clamp(1.45rem, 5vw, 2rem);
+        font-weight: 800;
+        color: #fff;
+        margin-bottom: 8px;
+        line-height: 1.35;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+        text-wrap: balance;
+        overflow-wrap: break-word;
+        transition: color 0.2s ease;
+    }
+    .listen-main-text.is-sentence {
+        font-size: clamp(1.12rem, 4.1vw, 1.48rem);
+        line-height: 1.42;
+    }
+    .listen-main-text.is-speaking { color: #fed7aa; }
+    .listen-focus-highlight {
+        background: rgba(249, 115, 22, 0.34);
+        color: #fff7ed;
+        padding: 0 5px;
+        border-radius: 6px;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+    }
+    .listen-sub-text {
+        font-size: clamp(0.95rem, 3.4vw, 1.15rem);
+        color: rgba(255, 255, 255, 0.8);
+        font-weight: 500;
+        line-height: 1.45;
+        text-wrap: pretty;
+        overflow-wrap: break-word;
+        transition: color 0.2s ease;
+    }
+    .listen-sub-text.is-speaking { color: #7dd3fc; font-weight: 700; }
+    .listen-ai-status {
+        margin-top: 6px;
+        font-size: 0.72rem;
+        color: rgba(255, 255, 255, 0.55);
+        min-height: 1em;
+    }
+    .listen-nav-btn {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+        background: none;
+        border: none;
+        color: #fff;
+        font-size: 1.6rem;
+        opacity: 0.85;
+        cursor: pointer;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
     #music-panel {
         max-width: calc(100vw - 30px) !important;
     }
-    @media (max-height: 700px) {
-        #listen-artwork-wrap {
-            width: clamp(170px, 54vw, 230px) !important;
-            height: clamp(170px, 34dvh, 230px) !important;
+    @media (pointer: coarse) {
+        .listen-icon-btn, .listen-seg-btn, .listen-mini-toggle {
+            min-block-size: 40px;
         }
-        #listen-word { font-size: 1.75rem !important; }
-        #listen-meaning { font-size: 1rem !important; }
+    }
+    @media (max-width: 480px) {
+        .listen-topbar { padding: 12px 12px 6px; }
+        .listen-btn-label { display: none; }
+    }
+    @media (max-height: 740px) {
+        #listen-artwork-wrap {
+            width: clamp(120px, 34vw, 165px) !important;
+            height: clamp(120px, 22dvh, 165px) !important;
+            margin-bottom: 10px !important;
+        }
+        .listen-main-text.is-sentence { font-size: 1.05rem !important; }
+        .listen-sub-text { font-size: 0.92rem !important; }
     }
 </style>
 
@@ -8183,7 +9338,13 @@ window.closeHiHiSysMenu = closeHiHiSysMenu;
 window.toggleHiHiSysTheme = toggleHiHiSysTheme;
 
 document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') closeHiHiSysMenu();
+  if (e.key === 'Escape') {
+    closeHiHiSysMenu();
+    const listenOverlay = document.getElementById('listeningOverlay');
+    if (listenOverlay && listenOverlay.style.display !== 'none' && typeof window.closeListeningMode === 'function') {
+      window.closeListeningMode();
+    }
+  }
 });
 
 (function() {

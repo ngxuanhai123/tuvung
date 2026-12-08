@@ -7755,29 +7755,6 @@ async function playListenLoop() {
     }
 }
 
-// Hàm phụ trợ cho giọng máy Native
-function speakNativeFallback(text, langCode, onEnd) {
-    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
-        if (onEnd) onEnd();
-        return;
-    }
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    
-    // Cố gắng set giọng đúng ngôn ngữ
-    u.lang = langCode; 
-    
-    // Tìm giọng trong máy khớp với ngôn ngữ
-    const voices = window.speechSynthesis.getVoices();
-    const correctVoice = voices.find(v => v.lang.includes(langCode.replace('-','_')) || v.lang.startsWith(langCode.split('-')[0]));
-    if(correctVoice) u.voice = correctVoice;
-
-    u.rate = 0.9;
-    u.onend = onEnd;
-    u.onerror = onEnd; // Vẫn resolve dù lỗi để không treo app
-    window.speechSynthesis.speak(u);
-}
-
 function waitPromise(ms) {
     return new Promise(resolve => {
         listenState.timer = setTimeout(resolve, ms);

@@ -1,5 +1,5 @@
 // Laterano Study - Unified Service Worker (Offline Cache & Fresh JSON Sync)
-const CACHE_NAME = 'hihi-tuvung-v2.13-neobrutalism';
+const CACHE_NAME = 'hihi-tuvung-v2.14-neobrutalism';
 const CACHE_PREFIX = 'hihi-tuvung-';
 const STATIC_ASSETS = [
   './',

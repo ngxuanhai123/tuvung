@@ -234,14 +234,14 @@
   .card.is-flipped { transform: rotateY(180deg); }
   
   .card__face {
-    position: absolute; width: 100%; height: 100%; backface-visibility: hidden;
+    position: absolute; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden;
     border-radius: 30px; display: flex; flex-direction: column; justify-content: center; align-items: center;
     padding: 20px; text-align: center;
     background: rgba(255, 255, 255, 0.95);
     border: 2px solid rgba(255, 255, 255, 0.8);
     box-shadow: 0 20px 50px rgba(0,0,0,0.3);
     color: var(--card-text-main);
-    overflow-y: auto; /* Allow internal scroll for long content */
+    overflow-y: auto; /* Allow internal scroll for long content on compact phones */
   }
   
   body.dark-mode .card__face { 
@@ -250,7 +250,136 @@
     color: var(--card-text-main);
   }
 
-  .card__face--back { transform: rotateY(180deg); }
+  .card__face--front { transform: rotateY(0deg); z-index: 2; }
+  .card__face--back { transform: rotateY(180deg); z-index: 1; }
+  .card.is-flipped .card__face--front { pointer-events: none; z-index: 1; }
+  .card.is-flipped .card__face--back { pointer-events: auto; z-index: 2; }
+
+  .fc-head { width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .fc-example, .fc-back-meaning, .fc-back-example { width: 100%; min-width: 0; }
+  .word-en, .ipa, .word-vn, .example-box { max-width: 100%; overflow-wrap: break-word; }
+  .fc-section-label { font-size: 0.8rem; opacity: 0.7; margin-bottom: 5px; font-weight: 600; }
+  .fc-back-title { font-size: 0.8rem; opacity: 0.65; margin-bottom: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .fc-back-divider { width: 100%; border-top: 1px dashed rgba(0,0,0,0.12); margin: 16px 0; }
+  body.dark-mode .fc-back-divider { border-top-color: rgba(255,255,255,0.14); }
+  .fc-flip-hint { margin-top: auto; padding-top: 8px; opacity: 0.62; font-size: 0.8rem; }
+
+  /* Desktop / Wide screen 2-column Flashcard: fit full card with zero scrollbar */
+  @media (min-width: 768px) {
+    .scene.scene--flashcard {
+      width: min(100%, 860px);
+      height: auto;
+      min-height: clamp(270px, 42dvh, 380px);
+      max-height: none;
+      margin: 8px 0 14px;
+      container: fc-scene / inline-size;
+    }
+    .scene.scene--flashcard .card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      height: auto;
+      min-height: clamp(270px, 42dvh, 380px);
+    }
+    .scene.scene--flashcard .card__face {
+      position: relative;
+      grid-area: 1 / 1;
+      height: auto;
+      min-height: 100%;
+      padding: 26px 32px 18px;
+      overflow-y: visible;
+    }
+    .scene.scene--flashcard .card__face--front:has(> .flashcard-img:not(.fc-img-hidden)) {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
+      grid-template-rows: auto auto auto;
+      column-gap: 28px;
+      row-gap: 10px;
+      align-items: center;
+      text-align: left;
+    }
+    .scene.scene--flashcard .card__face--front:has(> .flashcard-img:not(.fc-img-hidden)) .fc-head {
+      grid-column: 1;
+      grid-row: 1;
+      align-items: flex-start;
+      align-self: end;
+    }
+    .scene.scene--flashcard .card__face--front:has(> .flashcard-img:not(.fc-img-hidden)) .fc-example {
+      grid-column: 1;
+      grid-row: 2;
+      align-self: start;
+    }
+    .scene.scene--flashcard .card__face--front:has(> .flashcard-img:not(.fc-img-hidden)) > .flashcard-img {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      justify-self: center;
+      align-self: center;
+      width: 100%;
+      max-height: clamp(190px, 34dvh, 270px);
+      margin: 0;
+      border-radius: 18px;
+    }
+    .scene.scene--flashcard .card__face--front .fc-flip-hint {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      margin-top: 6px;
+      text-align: center;
+    }
+    .scene.scene--flashcard .card__face--back {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.1fr);
+      grid-template-rows: 1fr auto;
+      column-gap: 24px;
+      row-gap: 10px;
+      align-items: center;
+    }
+    .scene.scene--flashcard .card__face--back .fc-back-meaning {
+      grid-column: 1;
+      grid-row: 1;
+      text-align: center;
+    }
+    .scene.scene--flashcard .card__face--back .fc-back-divider {
+      grid-column: 2;
+      grid-row: 1;
+      width: 1px;
+      height: 70%;
+      min-height: 110px;
+      margin: 0;
+      border-top: none;
+      border-left: 1.5px dashed rgba(0, 0, 0, 0.14);
+    }
+    body.dark-mode .scene.scene--flashcard .card__face--back .fc-back-divider {
+      border-left-color: rgba(255, 255, 255, 0.16);
+    }
+    .scene.scene--flashcard .card__face--back .fc-back-example {
+      grid-column: 3;
+      grid-row: 1;
+      text-align: left;
+    }
+    .scene.scene--flashcard .card__face--back .fc-flip-hint {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      margin-top: 6px;
+      text-align: center;
+    }
+    .scene.scene--flashcard ~ .ai-section {
+      margin-bottom: 12px;
+    }
+    .scene.scene--flashcard ~ .control-row {
+      max-width: 560px;
+      margin: 0 auto;
+      padding-bottom: 10px;
+    }
+  }
+  @supports (container-type: inline-size) {
+    @container fc-scene (min-width: 600px) {
+      .card__face--front:has(> .flashcard-img:not(.fc-img-hidden)) {
+        grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr);
+      }
+      .card__face--back {
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.1fr);
+      }
+    }
+  }
   
   .word-en { 
       font-size: clamp(2rem, 5vw + 1rem, 3.2rem);
@@ -751,9 +880,9 @@
     .lang-opt { padding: 5px 10px; font-size: 0.75rem; }
   }
 
-  /* SMALL HEIGHT / LANDSCAPE OPTIMIZATIONS */
-  @media (max-height: 600px) {
-      .flashcard-img { display: none !important; } /* Hide image on short screens */
+  /* SMALL HEIGHT / LANDSCAPE OPTIMIZATIONS (mobile landscape only) */
+  @media (max-height: 600px) and (max-width: 767px) {
+      .flashcard-img { display: none !important; } /* Hide image on ultra-short mobile screens */
       .scene { height: 280px; margin: 5px 0; }
       .header-content h1 { font-size: 1.2rem; }
       .mode-btn { height: 80px; }
@@ -4011,21 +4140,61 @@ async function getTranslation(text) {
     return "Không thể dịch tự động.";
 }
 
+// --- HELPER: RESOLVE ENGLISH IMAGE QUERY (ưu tiên từ tiếng Anh kể cả khi học Tiếng Indo) ---
+function getImageSearchInfo(w) {
+    if (!w) return { query: '', isEnglish: true };
+    if (typeof w === 'string') {
+        return { query: w.trim(), isEnglish: currentLang !== 'id' };
+    }
+
+    const ipaText = String(w.ipa || w.phonetic || '').trim();
+    const engMatch = ipaText.match(/\bEng\s*:\s*(.+)$/i);
+    if (engMatch && engMatch[1]) {
+        let q = engMatch[1]
+            .split(/\s*[\/,;]\s*/)[0]
+            .replace(/\s*\([^)]*\)\s*/g, ' ')
+            .replace(/^to\s+/i, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (q) return { query: q, isEnglish: true };
+    }
+
+    const explicitEn = String(w.englishTranslation || w.en || w.eng || '').trim();
+    if (explicitEn) return { query: explicitEn, isEnglish: true };
+
+    return {
+        query: String(w.english || w.word || '').trim(),
+        isEnglish: currentLang !== 'id'
+    };
+}
+
+function getImageCacheKey(w) {
+    const info = getImageSearchInfo(w);
+    return `${info.isEnglish ? 'en' : currentLang}:${info.query.toLowerCase()}`;
+}
+
 // --- HELPER: GET IMAGE URL ---
-function getImageUrl(word) {
-    let q = word;
-    // Fix for Indonesia: use 'drawing' or 'clipart' to avoid generic/irrelevant photos (flags/maps)
-    if(currentLang === 'id') {
+function getImageUrl(wordOrObj, forceEnglish) {
+    const info = getImageSearchInfo(wordOrObj);
+    const q = info.query;
+    const isEnglish = (typeof forceEnglish === 'boolean') ? forceEnglish : info.isEnglish;
+    if (!q) return '';
+    // Khi có từ tiếng Anh, tìm ảnh bằng từ tiếng Anh giúp ảnh minh họa sát nghĩa hơn nhiều
+    if (!isEnglish) {
          return `https://tse2.mm.bing.net/th?q=${encodeURIComponent(q)}+drawing&w=600&h=400&c=7&rs=1&p=0`;
     }
     return `https://tse2.mm.bing.net/th?q=${encodeURIComponent(q)}+illustration&w=600&h=400&c=7&rs=1&p=0`;
 }
 
 // --- PEXELS CLOUDFLARE WORKER PROXY FETCHER WITH 3-TIER CACHE ---
-async function fetchPexelsImage(query) {
-    if(imageCache[query]) return imageCache[query];
+async function fetchPexelsImage(wordOrQuery) {
+    const info = getImageSearchInfo(wordOrQuery);
+    const query = info.query;
+    const cacheKey = getImageCacheKey(wordOrQuery);
+    if (!query) return '';
+    if (imageCache[cacheKey]) return imageCache[cacheKey];
 
-    const locale = PEXELS_LOCALE_MAP[currentLang] || 'en-US';
+    const locale = info.isEnglish ? 'en-US' : (PEXELS_LOCALE_MAP[currentLang] || 'en-US');
     
     try {
         const url = `${PEXELS_PROXY_URL}?query=${encodeURIComponent(query)}&locale=${encodeURIComponent(locale)}`;
@@ -4038,8 +4207,8 @@ async function fetchPexelsImage(query) {
         if (res.ok) {
             const data = await res.json();
             if (data && data.url) {
-                imageCache[query] = data.url;
-                return imageCache[query];
+                imageCache[cacheKey] = data.url;
+                return imageCache[cacheKey];
             }
         }
     } catch (e) {
@@ -4047,8 +4216,8 @@ async function fetchPexelsImage(query) {
     }
     
     // Fallback to Bing if Pexels fails or returns no results
-    imageCache[query] = getImageUrl(query);
-    return imageCache[query];
+    imageCache[cacheKey] = getImageUrl(wordOrQuery, info.isEnglish);
+    return imageCache[cacheKey];
 }
 
 // --- HELPER: PRELOAD NEXT IMAGES ---
@@ -4060,7 +4229,8 @@ function preloadImages() {
         const w = sessionQueue[i];
         if(!w) continue;
         // Call fetch to cache the URL and start browser network request
-        fetchPexelsImage(w.english).then(url => {
+        fetchPexelsImage(w).then(url => {
+            if (!url) return;
             const img = new Image();
             img.src = url;
         });
@@ -5186,7 +5356,8 @@ function injectSilentWords(count) {
     
     // Preload images
     toAdd.forEach(w => {
-        fetchPexelsImage(w.english).then(url => {
+        fetchPexelsImage(w).then(url => {
+            if (!url) return;
             const img = new Image();
             img.src = url;
         });
@@ -5278,35 +5449,47 @@ window.activeGameType = 'flashcard';
     const exampleId = `ex-trans-${sessionIndex}`;
     const imgId = `fc-img-${sessionIndex}`;
     const loadingSrc = "https://placehold.co/600x400/1e293b/94a3b8?text=Finding+Image...";
+    const cachedImgSrc = imageCache[getImageCacheKey(w)] || loadingSrc;
     
     const isReviewMode = (currentMode === 'smart');
     const labelLang = LANG_CONFIG[currentLang].label;
 
+    const imgAltText = escapeHtml(getImageSearchInfo(w).query || w.english);
     const html = `
-        <div class="scene">
+        <div class="scene scene--flashcard">
             <div class="card" id="flashcardObj" onclick="window.flipCard()">
                 <div class="card__face card__face--front">
                     ${badge}
-                    <div class="word-en">${escapeHtml(w.english)}</div>
-                    <div class="ipa">${escapeHtml(w.ipa || '')}</div>
+                    <div class="fc-head">
+                        <div class="word-en">${escapeHtml(w.english)}</div>
+                        <div class="ipa">${escapeHtml(w.ipa || '')}</div>
+                    </div>
                     
-                    <img src="${loadingSrc}" id="${imgId}" class="flashcard-img" alt="${escapeHtml(w.english)}" onerror="this.style.display='none'" />
+                    <img src="${cachedImgSrc}" id="${imgId}" class="flashcard-img" alt="${imgAltText}" onload="this.classList.remove('fc-img-hidden');this.style.display='block'" onerror="this.classList.add('fc-img-hidden');this.style.display='none'" />
                     
-                    <div style="font-size:0.8rem; opacity:0.7; margin-bottom:5px;">Ví dụ mẫu:</div>
-                    <div class="example-box">"${escapeHtml(w.example || '')}"</div>
+                    <div class="fc-example">
+                        <div class="fc-section-label">Ví dụ mẫu:</div>
+                        <div class="example-box">"${escapeHtml(w.example || '')}"</div>
+                    </div>
                     
-                    <div style="margin-top:auto; opacity:0.6; font-size:0.8rem;"><i class="fas fa-touch-app"></i> Chạm để lật</div>
+                    <div class="fc-flip-hint"><i class="fas fa-hand-pointer" aria-hidden="true"></i> Chạm để lật</div>
                 </div>
 
                 <div class="card__face card__face--back">
-                    <div style="font-size:0.8rem; opacity:0.6; margin-bottom:15px; font-weight:700; letter-spacing:1px; text-transform:uppercase;">Nghĩa Tiếng Việt</div>
-                    <div class="word-vn">${escapeHtml(w.vietnamese)}</div>
-                    
-                    <div style="width:100%; border-top:1px dashed rgba(0,0,0,0.1); margin: 20px 0;"></div>
-                    <div style="font-size:0.8rem; opacity:0.7; margin-bottom:5px;">Dịch ví dụ:</div>
-                    <div class="example-box" id="${exampleId}">
-                        <i class="fas fa-spinner fa-spin"></i> Đang dịch...
+                    <div class="fc-back-meaning">
+                        <div class="fc-back-title">Nghĩa Tiếng Việt</div>
+                        <div class="word-vn">${escapeHtml(w.vietnamese)}</div>
                     </div>
+                    
+                    <div class="fc-back-divider"></div>
+                    <div class="fc-back-example">
+                        <div class="fc-section-label">Dịch ví dụ:</div>
+                        <div class="example-box" id="${exampleId}">
+                            <i class="fas fa-spinner fa-spin"></i> Đang dịch...
+                        </div>
+                    </div>
+
+                    <div class="fc-flip-hint"><i class="fas fa-rotate" aria-hidden="true"></i> Chạm để lật lại</div>
                 </div>
             </div>
         </div>
@@ -5349,8 +5532,8 @@ window.activeGameType = 'flashcard';
     const requestId = { cancelled: false };
     currentImageRequest = requestId;
     
-    // Fetch Image Async
-    fetchPexelsImage(w.english).then(url => {
+    // Fetch Image Async (ưu tiên từ tiếng Anh khi học tiếng Indonesia)
+    fetchPexelsImage(w).then(url => {
         // ✅ Bỏ qua nếu request đã bị cancel
         if (requestId.cancelled) {
             console.log("🚫 Image request cancelled");
@@ -5358,7 +5541,7 @@ window.activeGameType = 'flashcard';
         }
         
         const img = document.getElementById(imgId);
-        if (img && sessionQueue[sessionIndex] === w) {
+        if (img && sessionQueue[sessionIndex] === w && url) {
             img.src = url;
         }
     }).catch(e => {
@@ -8485,7 +8668,8 @@ async function playListenLoop(expectedRunId = listenState.runId, options = {}) {
     if (progEl) progEl.style.width = `${((listenState.index + 1) / listenState.queue.length) * 100}%`;
     if (visEl) visEl.style.opacity = '1';
 
-    const fallbackImgUrl = imageCache[w.english] || getImageUrl(w.english);
+    const imgCacheKey = getImageCacheKey(w);
+    const fallbackImgUrl = imageCache[imgCacheKey] || getImageUrl(w);
     const applyListenImage = (url) => {
         if (!isListenRunActive(expectedRunId)) return;
         const mainImg = document.getElementById('listen-img');
@@ -8500,8 +8684,8 @@ async function playListenLoop(expectedRunId = listenState.runId, options = {}) {
         if (bgImg) bgImg.style.backgroundImage = `url("${encodeURI(url)}")`;
     };
     applyListenImage(fallbackImgUrl);
-    if (!imageCache[w.english]) {
-        fetchPexelsImage(w.english).then((betterUrl) => {
+    if (!imageCache[imgCacheKey]) {
+        fetchPexelsImage(w).then((betterUrl) => {
             if (betterUrl && betterUrl !== fallbackImgUrl && listenState.queue[listenState.index] === w) {
                 applyListenImage(betterUrl);
             }
@@ -8562,7 +8746,7 @@ async function playListenLoop(expectedRunId = listenState.runId, options = {}) {
                 artist: isWordOnly ? w.vietnamese : `${w.english} · ${sentenceEntry.vi}`,
                 album: isWordOnly ? 'Laterano · Từ Vựng' : 'Laterano · Câu Giao Tiếp Thụ Động',
                 artwork: [
-                    { src: imageCache[w.english] || fallbackImgUrl, sizes: '512x512', type: 'image/jpeg' }
+                    { src: imageCache[imgCacheKey] || fallbackImgUrl, sizes: '512x512', type: 'image/jpeg' }
                 ]
             });
         } catch (e) {

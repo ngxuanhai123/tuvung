@@ -281,6 +281,47 @@ async function runTests() {
     recordResult('10. Nghe Thụ Động câu thông dụng hàng ngày & nguồn từ đang học', false, e.message);
   }
 
+  // TEST 11: Lấy ảnh bằng từ tiếng Anh cho từ Tiếng Indo & Bố cục Flashcard 2 cột trên PC
+  try {
+    const hasTwoColCss = html.includes('.scene.scene--flashcard')
+      && html.includes('@container fc-scene (min-width: 600px)')
+      && html.includes('grid-template-columns: minmax(0, 1.15fr) minmax(240px, 0.85fr)')
+      && html.includes('fc-back-meaning')
+      && html.includes('fc-back-example')
+      && html.includes('overflow-y: visible');
+    const usesWordForImage = html.includes('fetchPexelsImage(w)') && html.includes('getImageSearchInfo');
+
+    const vm = require('vm');
+    const fnStart = html.indexOf('function getImageSearchInfo(');
+    const fnEnd = html.indexOf('// --- PEXELS CLOUDFLARE WORKER');
+    const fnSnippet = [
+      'let currentLang = "id";',
+      html.slice(fnStart, fnEnd)
+    ].join('\n');
+    const imgCtx = { console, encodeURIComponent };
+    imgCtx.globalThis = imgCtx;
+    vm.runInNewContext(fnSnippet, imgCtx);
+
+    const indoSimple = imgCtx.getImageSearchInfo({ english: 'Buta', ipa: '/bu.ta/ - Eng: Blind', vietnamese: 'Mù' });
+    const indoCompound = imgCtx.getImageSearchInfo({ english: 'Cerah', ipa: '/tʃə.rah/ - Eng: Clear / Bright (weather)', vietnamese: 'Quang đãng' });
+    const indoVerb = imgCtx.getImageSearchInfo({ english: 'Pergi/Berjalan', ipa: '/pər.gi/ - Eng: To Go/To Walk', vietnamese: 'Đi' });
+    const bingUrl = imgCtx.getImageUrl({ english: 'Buta', ipa: '/bu.ta/ - Eng: Blind', vietnamese: 'Mù' });
+
+    const imgQueryOk = indoSimple.query === 'Blind' && indoSimple.isEnglish === true
+      && indoCompound.query === 'Clear' && indoCompound.isEnglish === true
+      && indoVerb.query === 'Go' && indoVerb.isEnglish === true
+      && bingUrl.includes('q=Blind+illustration');
+
+    const passed = hasTwoColCss && usesWordForImage && imgQueryOk;
+    recordResult(
+      '11. Lấy ảnh tiếng Anh cho từ Indo & Flashcard 2 cột cho PC',
+      passed,
+      `twoColCss=${hasTwoColCss}, usesWordObj=${usesWordForImage}, indoQueryOk=${imgQueryOk}`
+    );
+  } catch (e) {
+    recordResult('11. Lấy ảnh tiếng Anh cho từ Indo & Flashcard 2 cột cho PC', false, e.message);
+  }
+
   const passedCount = results.filter(r => r.passed).length;
   console.log('\n====================================================');
   console.log(`📊 KẾT QUẢ KIỂM THỬ: ${passedCount}/${results.length} bài test vượt qua`);

@@ -213,7 +213,7 @@ async function runTests() {
     const escEnd = html.indexOf('function sanitizePhotoUrl(');
     const helperStart = html.indexOf('function isListenRunActive(');
     const helperEnd = html.indexOf('function updateListenControlsUI(');
-    const renderStart = html.indexOf('function renderHighlightedSentence(');
+    const renderStart = html.indexOf('function findFocusWordRange(');
     const renderEnd = html.indexOf('window.setListenMode =');
 
     const snippet = [
@@ -237,7 +237,16 @@ async function runTests() {
       localStorage: { _m: {}, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = String(v); } },
       document: {
         createTextNode(t) { return { nodeType: 3, textContent: t }; },
-        createElement(tag) { return { tagName: tag, className: '', textContent: '', children: [], appendChild(c) { this.children.push(c); } }; }
+        createElement(tag) {
+          return {
+            tagName: tag,
+            className: '',
+            dataset: {},
+            textContent: '',
+            children: [],
+            appendChild(c) { this.children.push(c); }
+          };
+        }
       },
       setTimeout,
       clearTimeout
@@ -263,8 +272,8 @@ async function runTests() {
 
     const fakeContainer = { innerHTML: '', children: [], appendChild(c) { this.children.push(c); } };
     ctx.renderHighlightedSentence(fakeContainer, 'Have a great morning ahead!', 'a');
-    const highlightedWord = fakeContainer.children.find(c => c.tagName === 'mark')?.textContent;
-    const highlightValid = highlightedWord === 'a' && fakeContainer.children[0].textContent === 'Have ';
+    const highlightedWord = fakeContainer.children.find(c => String(c.className || '').includes('listen-focus-highlight'))?.textContent;
+    const highlightValid = highlightedWord === 'a' && fakeContainer.children[0].textContent === 'Have' && fakeContainer.children[1].textContent === ' ';
 
     const promptId = ctx.buildDailySentencePrompt([{ english: 'sarapan', vietnamese: 'ăn sáng' }], 'id', 1);
     const promptValid = promptId.system.includes('Tiếng Indonesia') && promptId.user.includes('sarapan');
@@ -320,6 +329,244 @@ async function runTests() {
     );
   } catch (e) {
     recordResult('11. Lấy ảnh tiếng Anh cho từ Indo & Flashcard 2 cột cho PC', false, e.message);
+  }
+
+  // TEST 12: Karaoke chạy từng chữ & Cache câu đặt bởi AI trên Cloudflare
+  try {
+    const vm = require('vm');
+
+    // 12a. Kiểm tra cú pháp toàn bộ khối <script> inline trong index.html (cả module & classic)
+    const inlineScripts = [...html.matchAll(/<script(?![^>]*\bsrc=)([^>]*)>([\s\S]*?)<\/script>/gi)];
+    let checkedScriptCount = 0;
+    for (let i = 0; i < inlineScripts.length; i++) {
+      const attrs = (inlineScripts[i][1] || '').toLowerCase();
+      if (attrs.includes('application/ld+json') || attrs.includes('importmap')) continue;
+      let bodyCode = inlineScripts[i][2];
+      if (attrs.includes('type="module"') || attrs.includes("type='module'")) {
+        bodyCode = bodyCode.replace(/^\s*import\s+(?:[\s\S]*?\s+from\s+)?['"][^'"]+['"];?/gm, '');
+      }
+      new vm.Script(bodyCode, { filename: `tuvung-inline-script-${i}.js` });
+      checkedScriptCount++;
+    }
+    const syntaxOk = checkedScriptCount >= 5;
+
+    // 12b. Kiểm thử driver Karaoke chạy từng chữ (setProgress, onBoundaryChar, finish, stop)
+    const makeEl = (tag) => {
+      const classes = new Set();
+      const el = {
+        tagName: tag,
+        dataset: {},
+        textContent: '',
+        children: [],
+        appendChild(c) { this.children.push(c); },
+        classList: {
+          add(...cls) { cls.forEach(c => classes.add(c)); },
+          remove(...cls) { cls.forEach(c => classes.delete(c)); },
+          toggle(c, force) {
+            if (force === undefined) {
+              if (classes.has(c)) classes.delete(c); else classes.add(c);
+            } else if (force) {
+              classes.add(c);
+            } else {
+              classes.delete(c);
+            }
+          },
+          contains(c) { return classes.has(c); }
+        }
+      };
+      Object.defineProperty(el, 'className', {
+        enumerable: true,
+        get() { return Array.from(classes).join(' '); },
+        set(val) {
+          classes.clear();
+          String(val || '').split(/\s+/).filter(Boolean).forEach(c => classes.add(c));
+        }
+      });
+      return el;
+    };
+
+    const escFnStart = html.indexOf('function escapeRegex(');
+    const escFnEnd = html.indexOf('function sanitizePhotoUrl(');
+    const kStart = html.indexOf('function findFocusWordRange(');
+    const kEnd = html.indexOf('window.setListenMode =');
+    const kCtx = {
+      console,
+      Math,
+      Number,
+      String,
+      Array,
+      RegExp,
+      document: {
+        createTextNode(t) { return { nodeType: 3, textContent: t }; },
+        createElement(tag) { return makeEl(tag); }
+      }
+    };
+    kCtx.window = kCtx;
+    kCtx.globalThis = kCtx;
+    vm.runInNewContext([html.slice(escFnStart, escFnEnd), html.slice(kStart, kEnd)].join('\n'), kCtx);
+
+    const kContainer = makeEl('p');
+    const meta = kCtx.renderHighlightedSentence(kContainer, 'Today I grab hot coffee fast!', 'coffee');
+    const driver = kCtx.createKaraokeDriver(kContainer);
+    const initialActive = meta.tokens.findIndex(t => t.el.classList.contains('k-active'));
+
+    driver.setProgress(0.55);
+    const midActive = meta.tokens.findIndex(t => t.el.classList.contains('k-active'));
+    const midPastCount = meta.tokens.filter(t => t.el.classList.contains('k-past')).length;
+
+    const lastTok = meta.tokens[meta.tokens.length - 1];
+    driver.onBoundaryChar(lastTok.charStart);
+    const boundaryAtEnd = lastTok.el.classList.contains('k-active') && meta.tokens[0].el.classList.contains('k-past');
+
+    driver.finish();
+    const finishedAllPast = meta.tokens.every(t => t.el.classList.contains('k-past') && !t.el.classList.contains('k-active'));
+
+    const driver2 = kCtx.createKaraokeDriver(kContainer);
+    const restartedFirst = meta.tokens[0].el.classList.contains('k-active');
+    driver2.stop();
+    const stoppedClean = meta.tokens.every(t => !t.el.classList.contains('k-past') && !t.el.classList.contains('k-active'));
+
+    const karaokeOk = meta && meta.tokens.length === 6
+      && meta.tokens[4].el.className.includes('listen-focus-highlight')
+      && initialActive === 0
+      && midActive > 0 && midActive < 5 && midPastCount === midActive
+      && boundaryAtEnd && finishedAllPast && restartedFirst && stoppedClean;
+
+    // 12c. Kiểm tra wiring trong tuvung/index.html
+    const wiringOk = html.includes("const AI_DAILY_SENTENCE_CACHE_URL = 'https://ai-free.ngxuanhai123.workers.dev/daily-sentences';")
+      && html.includes('fetch(AI_DAILY_SENTENCE_CACHE_URL')
+      && html.includes('fromCloudCache')
+      && html.includes('ttsPlayer.currentTime / ttsPlayer.duration')
+      && html.includes('utterance.onboundary')
+      && html.includes('karaokeDriver.onBoundaryChar');
+
+    // 12d. Kiểm thử endpoint POST /daily-sentences của Worker ai-free (SmartCache KV hit khi đảo thứ tự từ)
+    let workerCacheOk = false;
+    let workerDetails = 'skipped (worker not local)';
+    const workerPath = path.resolve(dir, '../../cloudflare/ai-free/index.js');
+    if (fs.existsSync(workerPath)) {
+      const workerSrc = fs.readFileSync(workerPath, 'utf8')
+        .replace(/^\s*export\s+(?=(?:async\s+)?function\b|const\b|let\b|class\b)/gm, '')
+        .replace(/\bexport default\s*\{/, 'globalThis.__workerDefault = {');
+      const kvMemrise = new Map();
+      const kvQuota = new Map();
+      const edgeCacheMap = new Map();
+      let upstreamAiCalls = 0;
+
+      const waitUntilPromises = [];
+      const createWorkerIsolate = () => {
+        const ctx = {
+          console: { log() {}, warn() {}, error() {} },
+          URL,
+          Request,
+          Response,
+          Headers,
+          TextEncoder,
+          AbortController,
+          AbortSignal,
+          setTimeout,
+          clearTimeout,
+          crypto,
+          atob,
+          btoa,
+          caches: {
+            default: {
+              async match(req) {
+                const hit = edgeCacheMap.get(typeof req === 'string' ? req : req.url);
+                return hit ? hit.clone() : undefined;
+              },
+              async put(req, res) {
+                edgeCacheMap.set(typeof req === 'string' ? req : req.url, res.clone());
+              }
+            }
+          },
+          fetch: async () => {
+            upstreamAiCalls++;
+            return new Response(JSON.stringify({
+              choices: [{
+                message: {
+                  content: JSON.stringify({
+                    items: [
+                      { word: 'Breakfast', sentence: 'I eat breakfast at seven every day.', vi: 'Tôi ăn sáng lúc bảy giờ mỗi ngày.' },
+                      { word: 'Coffee', sentence: 'She drinks warm coffee in the morning.', vi: 'Cô ấy uống cà phê ấm vào buổi sáng.' }
+                    ]
+                  })
+                }
+              }]
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+          }
+        };
+        ctx.globalThis = ctx;
+        vm.runInNewContext(workerSrc, ctx);
+        return ctx;
+      };
+
+      const wCtx1 = createWorkerIsolate();
+      const mockEnv = {
+        GROQ_API_KEY: 'test-groq-key',
+        MEMRISE_CACHE: {
+          async get(k, opts) {
+            const entry = kvMemrise.get(k);
+            if (!entry) return null;
+            return opts && opts.type === 'json' ? JSON.parse(entry.value) : entry.value;
+          },
+          async put(k, val, opts) {
+            kvMemrise.set(k, { value: String(val), ttl: opts && opts.expirationTtl });
+          }
+        },
+        QUOTA_DB: {
+          async get(k, opts) {
+            const raw = kvQuota.get(k);
+            if (raw == null) return null;
+            return opts && opts.type === 'json' ? JSON.parse(raw) : raw;
+          },
+          async put(k, v) { kvQuota.set(k, String(v)); }
+        }
+      };
+      const execCtx = { waitUntil(p) { waitUntilPromises.push(Promise.resolve(p).catch(() => {})); } };
+
+      const req1 = new Request('https://ai-free.ngxuanhai123.workers.dev/daily-sentences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Origin': 'https://ngxuanhai123.github.io', 'X-Client': 'hihi-tuvung' },
+        body: JSON.stringify({ lang: 'en', words: [{ word: 'Breakfast', meaning: 'Bữa sáng' }, { word: 'Coffee', meaning: 'Cà phê' }] })
+      });
+      const res1 = await wCtx1.__workerDefault.fetch(req1, mockEnv, execCtx);
+      const data1 = await res1.json();
+      await Promise.all(waitUntilPromises.splice(0));
+
+      // Tạo isolate mới hoàn toàn & xóa Edge cache (chỉ còn KV bền vững), rồi đảo thứ tự từ
+      edgeCacheMap.clear();
+      const wCtx2 = createWorkerIsolate();
+      const req2 = new Request('https://ai-free.ngxuanhai123.workers.dev/daily-sentences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Origin': 'https://ngxuanhai123.github.io', 'X-Client': 'hihi-tuvung' },
+        body: JSON.stringify({ lang: 'en', words: [{ word: 'Coffee', meaning: 'Cà phê' }, { word: 'Breakfast', meaning: 'Bữa sáng' }] })
+      });
+      const res2 = await wCtx2.__workerDefault.fetch(req2, mockEnv, execCtx);
+      const data2 = await res2.json();
+      await Promise.all(waitUntilPromises.splice(0));
+
+      const kvEntries = Array.from(kvMemrise.values());
+      const ttlOk = kvEntries.length >= 2 && kvEntries.every(e => e.ttl === 31536000);
+      workerCacheOk = res1.status === 200 && res1.headers.get('X-Cache') === 'MISS'
+        && data1.stats.ai_generated === 2 && data1.stats.cache_hits === 0
+        && res2.status === 200 && res2.headers.get('X-Cache') === 'ALL-HIT'
+        && data2.stats.cache_hits === 2 && data2.stats.ai_generated === 0
+        && data2.items.every(i => i.cached === true && i.cache_tier === 'HIT-KV')
+        && upstreamAiCalls === 1 && ttlOk;
+      workerDetails = `res1=${res1.headers.get('X-Cache')}, res2=${res2.headers.get('X-Cache')}, aiCalls=${upstreamAiCalls}, kvKeys=${kvMemrise.size}`;
+    } else {
+      workerCacheOk = true;
+    }
+
+    const passed = syntaxOk && karaokeOk && wiringOk && workerCacheOk;
+    recordResult(
+      '12. Karaoke chạy từng chữ & Cache câu đặt bởi AI trên Cloudflare',
+      passed,
+      `syntax=${syntaxOk}, karaoke=${karaokeOk}, wiring=${wiringOk}, ${workerDetails}`
+    );
+  } catch (e) {
+    recordResult('12. Karaoke chạy từng chữ & Cache câu đặt bởi AI trên Cloudflare', false, e.message);
   }
 
   const passedCount = results.filter(r => r.passed).length;

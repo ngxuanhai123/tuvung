@@ -3211,6 +3211,12 @@ function stopGlobalAudio() {
         }
     }
     
+    if (typeof window.activeKaraokeCleanup === 'function') {
+        const kFn = window.activeKaraokeCleanup;
+        window.activeKaraokeCleanup = null;
+        try { kFn(); } catch (_) {}
+    }
+
     // Stop Google TTS Audio Object
     if (ttsPlayer) {
         try {
@@ -7880,9 +7886,10 @@ window.setBgVolume = function(val) {
 }
 // --- [KẾT THÚC] CODE NHẠC NỀN MỚI ---
 const DAILY_SENTENCE_STORAGE_PREFIX = 'fp_aurora_daily_sent_v1_';
-const DAILY_SENTENCE_BATCH_SIZE = 5;
+const DAILY_SENTENCE_BATCH_SIZE = 8;
 const LISTEN_SPEED_OPTIONS = [0.85, 1.0, 1.15];
 const AI_WORKER_URL = 'https://ai-free.ngxuanhai123.workers.dev/v1/chat/completions';
+const AI_DAILY_SENTENCE_CACHE_URL = 'https://ai-free.ngxuanhai123.workers.dev/daily-sentences';
 
 const savedListenRate = parseFloat(localStorage.getItem('fp_aurora_listen_rate') || '1.0');
 let listenState = {
@@ -8087,25 +8094,25 @@ async function generateDailySentencesBatch(wordBatch, { forceRefresh = false, la
 
     const controller = new AbortController();
     listenState.batchAbortController = controller;
-    const timeoutId = setTimeout(() => controller.abort(), 9000);
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     try {
         const topicHint = listenState.source === 'topic' ? currentTopicKey : '';
-        const prompt = buildDailySentencePrompt(missing, langCode, forceRefresh ? listenState.variantSeed : 0, topicHint);
-        const res = await fetch(AI_WORKER_URL, {
+        const res = await fetch(AI_DAILY_SENTENCE_CACHE_URL, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-Client': 'hihi-tuvung'
             },
             body: JSON.stringify({
-                messages: [
-                    { role: 'system', content: prompt.system },
-                    { role: 'user', content: prompt.user }
-                ],
-                temperature: forceRefresh ? 0.85 : 0.7,
-                max_tokens: 1400,
-                response_format: { type: 'json_object' }
+                lang: langCode === 'id' ? 'id' : 'en',
+                topic: topicHint || '',
+                forceRefresh: !!forceRefresh,
+                variant: forceRefresh ? listenState.variantSeed : 0,
+                words: missing.map(w => ({
+                    word: w.english,
+                    meaning: w.vietnamese || ''
+                }))
             }),
             signal: controller.signal
         });
@@ -8114,21 +8121,34 @@ async function generateDailySentencesBatch(wordBatch, { forceRefresh = false, la
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
         const data = await res.json();
-        const content = data?.choices?.[0]?.message?.content || '';
-        const parsedMap = extractAiSentenceBatch(content, missing);
+        const items = Array.isArray(data && data.items) ? data.items : [];
+        if (items.length > 0) {
+            const byKey = new Map();
+            items.forEach((it) => {
+                if (!it || !it.sentence || !it.vi) return;
+                const k = String(it.word || '').trim().toLowerCase();
+                if (k) {
+                    byKey.set(k, {
+                        target: String(it.sentence).trim(),
+                        vi: String(it.vi).trim(),
+                        cached: !!it.cached,
+                        cacheTier: it.cache_tier || ''
+                    });
+                }
+            });
 
-        if (parsedMap.size > 0) {
             const latestCache = readDailySentenceCache(langCode);
             const nowTs = Date.now();
             for (const w of missing) {
                 const normKey = w.english.trim().toLowerCase();
-                const entry = parsedMap.get(normKey);
+                const entry = byKey.get(normKey);
                 if (entry) {
                     const record = {
                         target: entry.target,
                         vi: entry.vi,
                         focusWord: w.english,
                         src: 'ai',
+                        fromCloudCache: entry.cached,
                         ts: nowTs
                     };
                     latestCache[normKey] = record;
@@ -8140,7 +8160,7 @@ async function generateDailySentencesBatch(wordBatch, { forceRefresh = false, la
     } catch (e) {
         clearTimeout(timeoutId);
         if (e && e.name !== 'AbortError') {
-            console.warn('AI daily sentence batch fallback:', e.message || e);
+            console.warn('AI daily sentence cache fallback:', e.message || e);
         }
     } finally {
         if (listenState.batchAbortController === controller) {
@@ -8357,6 +8377,8 @@ function setListenPhaseBadge(label, tone = 'idle') {
     const badge = document.getElementById('listen-phase-badge');
     const mainEl = document.getElementById('listen-word');
     const meaningEl = document.getElementById('listen-meaning');
+    const chipWordEl = document.getElementById('listen-chip-word');
+    const chipMeaningEl = document.getElementById('listen-chip-meaning');
     if (badge) {
         badge.className = `listen-phase-badge phase-${tone}`;
         const icon = tone === 'target'
@@ -8368,35 +8390,153 @@ function setListenPhaseBadge(label, tone = 'idle') {
     }
     if (mainEl) mainEl.classList.toggle('is-speaking', tone === 'target');
     if (meaningEl) meaningEl.classList.toggle('is-speaking', tone === 'vi');
+    if (chipWordEl) chipWordEl.classList.toggle('is-speaking', tone === 'word');
+    if (chipMeaningEl) chipMeaningEl.classList.toggle('is-speaking', tone === 'chip-vi');
 }
 
-function renderHighlightedSentence(containerEl, sentenceText, focusWord) {
-    if (!containerEl) return;
-    containerEl.innerHTML = '';
-    const text = String(sentenceText || '');
+function findFocusWordRange(sentenceText, focusWord) {
     const word = String(focusWord || '').trim();
-    if (!word || text.length < word.length) {
-        containerEl.textContent = text;
-        return;
-    }
+    if (!word || sentenceText.length < word.length) return null;
     const stem = word.length > 4 ? escapeRegex(word.slice(0, -1)) : escapeRegex(word);
     const exactPattern = new RegExp(`\\b(${escapeRegex(word)}[a-zA-Z]*)\\b`, 'i');
     const stemPattern = word.length > 4 ? new RegExp(`\\b(${stem}[a-zA-Z]*)\\b`, 'i') : exactPattern;
-    const match = text.match(exactPattern) || text.match(stemPattern);
-    if (!match || match.index === undefined) {
-        containerEl.textContent = text;
-        return;
+    const match = sentenceText.match(exactPattern) || sentenceText.match(stemPattern);
+    if (!match || match.index === undefined) return null;
+    return { start: match.index, end: match.index + match[0].length };
+}
+
+function renderHighlightedSentence(containerEl, sentenceText, focusWord = '') {
+    if (!containerEl) return null;
+    containerEl.innerHTML = '';
+    const text = String(sentenceText || '');
+    const focusRange = focusWord ? findFocusWordRange(text, focusWord) : null;
+    const parts = text.split(/(\s+)/);
+    const tokens = [];
+    let cursor = 0;
+    let cumWeight = 0;
+
+    for (const part of parts) {
+        if (!part) continue;
+        const charStart = cursor;
+        const charEnd = cursor + part.length;
+        cursor = charEnd;
+
+        if (/^\s+$/.test(part)) {
+            containerEl.appendChild(document.createTextNode(part));
+            continue;
+        }
+
+        const overlapsFocus = !!(focusRange && charStart < focusRange.end && charEnd > focusRange.start);
+        const span = document.createElement('span');
+        span.className = overlapsFocus ? 'k-word listen-focus-highlight' : 'k-word';
+        span.dataset.kIdx = String(tokens.length);
+        span.textContent = part;
+        containerEl.appendChild(span);
+
+        const stripped = part.replace(/[^a-zA-Z0-9\u00C0-\u024F\u1E00-\u1EFF]/g, '');
+        let weight = Math.max(1.6, stripped.length || 1.5);
+        if (/[,;:،、]$/.test(part)) weight += 1.8;
+        else if (/[.!?。！？…]+$/.test(part)) weight += 3.2;
+
+        const weightStart = cumWeight;
+        cumWeight += weight;
+        tokens.push({
+            el: span,
+            charStart,
+            charEnd,
+            weightStart,
+            weightEnd: cumWeight
+        });
     }
-    const idx = match.index;
-    const matchedWord = match[0];
-    if (idx > 0) containerEl.appendChild(document.createTextNode(text.slice(0, idx)));
-    const mark = document.createElement('mark');
-    mark.className = 'listen-focus-highlight';
-    mark.textContent = matchedWord;
-    containerEl.appendChild(mark);
-    if (idx + matchedWord.length < text.length) {
-        containerEl.appendChild(document.createTextNode(text.slice(idx + matchedWord.length)));
+
+    const meta = { text, tokens, totalWeight: cumWeight || 1 };
+    containerEl._karaokeMeta = meta;
+    return meta;
+}
+
+function createKaraokeDriver(containerEl) {
+    const meta = containerEl && containerEl._karaokeMeta;
+    const noop = { setProgress() {}, onBoundaryChar() {}, finish() {}, stop() {} };
+    if (!meta || !Array.isArray(meta.tokens) || meta.tokens.length === 0) return noop;
+
+    const tokens = meta.tokens;
+    const totalWeight = meta.totalWeight || 1;
+    let lastIdx = -1;
+    let stopped = false;
+
+    const clearAll = () => {
+        for (let i = 0; i < tokens.length; i++) {
+            tokens[i].el.classList.remove('k-active', 'k-past');
+        }
+        lastIdx = -1;
+    };
+
+    const applyIndex = (rawIdx) => {
+        if (stopped) return;
+        const idx = Math.max(0, Math.min(tokens.length - 1, rawIdx));
+        if (idx === lastIdx) return;
+        for (let i = 0; i < tokens.length; i++) {
+            tokens[i].el.classList.toggle('k-past', i < idx);
+            tokens[i].el.classList.toggle('k-active', i === idx);
+        }
+        lastIdx = idx;
+    };
+
+    clearAll();
+    applyIndex(0);
+
+    const stopFn = () => {
+        if (stopped) return;
+        stopped = true;
+        if (window.activeKaraokeCleanup === stopFn) window.activeKaraokeCleanup = null;
+        clearAll();
+    };
+    if (typeof window.activeKaraokeCleanup === 'function' && window.activeKaraokeCleanup !== stopFn) {
+        try { window.activeKaraokeCleanup(); } catch (_) {}
     }
+    window.activeKaraokeCleanup = stopFn;
+
+    return {
+        setProgress(rawFrac) {
+            if (stopped) return;
+            const clamped = Math.max(0, Math.min(1, Number(rawFrac) || 0));
+            const effective = clamped <= 0 ? 0 : (clamped >= 1 ? 1 : Math.min(1, Math.max(0, (clamped - 0.015) / 0.92)));
+            const targetWeight = effective * totalWeight;
+            let matchedIdx = tokens.length - 1;
+            for (let i = 0; i < tokens.length; i++) {
+                if (targetWeight < tokens[i].weightEnd) {
+                    matchedIdx = i;
+                    break;
+                }
+            }
+            applyIndex(matchedIdx);
+        },
+        onBoundaryChar(charIndex) {
+            if (stopped) return;
+            const c = Number(charIndex) || 0;
+            let matchedIdx = -1;
+            for (let i = 0; i < tokens.length; i++) {
+                if (c >= tokens[i].charStart && c < tokens[i].charEnd) {
+                    matchedIdx = i;
+                    break;
+                }
+                if (c >= tokens[i].charStart) {
+                    matchedIdx = i;
+                }
+            }
+            if (matchedIdx >= 0) applyIndex(matchedIdx);
+        },
+        finish() {
+            if (stopped) return;
+            stopped = true;
+            if (window.activeKaraokeCleanup === stopFn) window.activeKaraokeCleanup = null;
+            for (let i = 0; i < tokens.length; i++) {
+                tokens[i].el.classList.remove('k-active');
+                tokens[i].el.classList.add('k-past');
+            }
+        },
+        stop: stopFn
+    };
 }
 
 window.setListenMode = function(mode) {
@@ -8492,27 +8632,53 @@ window.regenerateDailySentences = async function() {
     playListenLoop(listenState.runId, { forceRefresh: true });
 };
 
-function speakListenNative(text, langCode, rate = 1.0, runId = listenState.runId) {
+function speakListenNative(text, langCode, rate = 1.0, runId = listenState.runId, karaokeDriver = null) {
     return new Promise((resolve) => {
         if (!isListenRunActive(runId) || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') {
+            if (karaokeDriver) karaokeDriver.stop();
             resolve();
             return;
         }
         let settled = false;
         let timer = null;
-        const done = () => {
+        let rafId = null;
+        let usedBoundary = false;
+        const effectiveRate = Math.min(1.5, Math.max(0.7, rate || 1.0));
+        const estMs = Math.max(850, String(text || '').trim().length * 72 / effectiveRate);
+        const startTs = performance.now();
+
+        const clearRaf = () => {
+            if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+        };
+
+        const done = (aborted = false) => {
             if (settled) return;
             settled = true;
+            clearRaf();
             if (timer) {
                 clearTimeout(timer);
                 timer = null;
             }
             if (activeAudioCleanup === abortNative) activeAudioCleanup = null;
+            if (karaokeDriver) {
+                if (aborted) karaokeDriver.stop();
+                else karaokeDriver.finish();
+            }
             resolve();
         };
         const abortNative = () => {
             try { window.speechSynthesis.cancel(); } catch (_) {}
-            done();
+            done(true);
+        };
+
+        const tickNativeFallback = () => {
+            if (settled || usedBoundary || !karaokeDriver) return;
+            const frac = Math.min(0.96, (performance.now() - startTs) / estMs);
+            karaokeDriver.setProgress(frac);
+            rafId = requestAnimationFrame(tickNativeFallback);
         };
 
         const shortLang = String(langCode || 'en-US').split('-')[0].toLowerCase();
@@ -8523,44 +8689,66 @@ function speakListenNative(text, langCode, rate = 1.0, runId = listenState.runId
             voices.find(v => v.lang && v.lang.toLowerCase().startsWith(shortLang) && v.name.includes('Natural')) ||
             voices.find(v => v.lang && v.lang.toLowerCase().startsWith(shortLang)) ||
             null;
-        utterance.rate = Math.min(1.5, Math.max(0.7, rate || 1.0));
-        utterance.onend = done;
-        utterance.onerror = done;
+        utterance.rate = effectiveRate;
+        utterance.onstart = () => {
+            if (!settled && karaokeDriver) rafId = requestAnimationFrame(tickNativeFallback);
+        };
+        utterance.onboundary = (ev) => {
+            if (settled || !karaokeDriver) return;
+            if (!ev || !ev.name || ev.name === 'word') {
+                usedBoundary = true;
+                clearRaf();
+                karaokeDriver.onBoundaryChar(ev && typeof ev.charIndex === 'number' ? ev.charIndex : 0);
+            }
+        };
+        utterance.onend = () => done(false);
+        utterance.onerror = () => done(true);
 
         activeAudioCleanup = abortNative;
         const safetyMs = Math.max(4500, Math.min(25000, String(text || '').length * 240 + 3500));
-        timer = setTimeout(done, safetyMs);
+        timer = setTimeout(() => done(false), safetyMs);
         try {
             window.speechSynthesis.cancel();
             if (window.speechSynthesis.paused) window.speechSynthesis.resume();
             window.speechSynthesis.speak(utterance);
         } catch (_) {
-            done();
+            done(true);
         }
     });
 }
 
-async function speakListenSegment(text, langCode, runId) {
+async function speakListenSegment(text, langCode, runId, targetEl = null) {
     if (!isListenRunActive(runId) || !text || !String(text).trim()) return;
     const rate = listenState.rate || 1.0;
+    const karaokeDriver = targetEl ? createKaraokeDriver(targetEl) : null;
 
     if (config.voiceEngine !== 'native') {
         try {
-            await processOnlineTTS(text, langCode, rate);
+            await processOnlineTTS(text, langCode, rate, (frac) => {
+                if (karaokeDriver) karaokeDriver.setProgress(frac);
+            });
+            if (karaokeDriver) karaokeDriver.finish();
             return;
         } catch (err) {
-            if (err && err.aborted) throw err;
-            if (!isListenRunActive(runId)) throw Object.assign(new Error('AudioPlaybackAborted'), { aborted: true });
+            if (err && err.aborted) {
+                if (karaokeDriver) karaokeDriver.stop();
+                throw err;
+            }
+            if (!isListenRunActive(runId)) {
+                if (karaokeDriver) karaokeDriver.stop();
+                throw Object.assign(new Error('AudioPlaybackAborted'), { aborted: true });
+            }
             // Nếu tab đang hiển thị và online TTS lỗi tạm thời, fallback giọng máy đúng ngôn ngữ
             if (document.visibilityState === 'visible' && window.speechSynthesis) {
-                await speakListenNative(text, langCode, rate, runId);
+                await speakListenNative(text, langCode, rate, runId, karaokeDriver);
                 return;
             }
+            if (karaokeDriver) karaokeDriver.stop();
             throw err;
         }
     }
 
-    await speakListenNative(text, langCode, rate, runId);
+    await speakListenNative(text, langCode, rate, runId, karaokeDriver);
 }
 
 // 1. Cập nhật startListeningMode: Hỗ trợ câu thông dụng từ đang học + Media Session
@@ -8798,23 +8986,30 @@ async function playListenLoop(expectedRunId = listenState.runId, options = {}) {
         // Tải trước lô câu tiếp theo trong nền để chuyển câu không có độ trễ
         prefetchNextDailyBatch(listenState.index + 1, expectedRunId);
 
+        if (chipEl && chipWordEl && chipMeaningEl) {
+            chipEl.style.display = 'inline-flex';
+            renderHighlightedSentence(chipWordEl, w.english, w.english);
+            renderHighlightedSentence(chipMeaningEl, w.vietnamese);
+        }
         if (wordEl) {
             wordEl.classList.add('is-sentence');
             renderHighlightedSentence(wordEl, sentenceEntry.target, w.english);
         }
-        if (meaningEl) meaningEl.textContent = sentenceEntry.vi;
+        if (meaningEl) renderHighlightedSentence(meaningEl, sentenceEntry.vi);
         if (aiStatusEl) {
-            aiStatusEl.textContent = sentenceEntry.src === 'ai'
-                ? 'Câu giao tiếp AI · Xen kẽ song ngữ'
-                : 'Câu ví dụ mẫu · Chế độ dự phòng';
+            aiStatusEl.textContent = sentenceEntry.fromCloudCache
+                ? 'Câu giao tiếp · Cloudflare Cache (Nhanh)'
+                : (sentenceEntry.src === 'ai'
+                    ? 'Câu giao tiếp AI · Đã lưu Cloudflare Cache'
+                    : 'Câu ví dụ mẫu · Chế độ dự phòng');
         }
     } else {
         if (chipEl) chipEl.style.display = 'none';
         if (wordEl) {
             wordEl.classList.remove('is-sentence');
-            wordEl.textContent = w.english;
+            renderHighlightedSentence(wordEl, w.english, w.english);
         }
-        if (meaningEl) meaningEl.textContent = w.vietnamese;
+        if (meaningEl) renderHighlightedSentence(meaningEl, w.vietnamese);
         if (aiStatusEl) aiStatusEl.textContent = '';
     }
 
@@ -8837,70 +9032,72 @@ async function playListenLoop(expectedRunId = listenState.runId, options = {}) {
     try {
         if (listenState.mode === 'sentence') {
             setListenPhaseBadge(`${langCfg.flag} Đang đọc ${langCfg.label}`, 'target');
-            await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId);
+            await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId, wordEl);
             if (!isListenRunActive(expectedRunId)) return;
 
             await waitPromise(900, expectedRunId);
             if (!isListenRunActive(expectedRunId)) return;
 
             setListenPhaseBadge('🇻🇳 Đang đọc Tiếng Việt', 'vi');
-            await speakListenSegment(sentenceEntry.vi, 'vi-VN', expectedRunId);
+            await speakListenSegment(sentenceEntry.vi, 'vi-VN', expectedRunId, meaningEl);
             if (!isListenRunActive(expectedRunId)) return;
 
             if (listenState.repeatTarget) {
                 await waitPromise(750, expectedRunId);
                 if (!isListenRunActive(expectedRunId)) return;
+                renderHighlightedSentence(wordEl, sentenceEntry.target, w.english);
                 setListenPhaseBadge(`${langCfg.flag} Nhắc lại ${langCfg.label}`, 'target');
-                await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId);
+                await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId, wordEl);
                 if (!isListenRunActive(expectedRunId)) return;
             }
 
             await waitPromise(1200, expectedRunId);
         } else if (listenState.mode === 'both') {
-            setListenPhaseBadge(`${langCfg.flag} Từ vựng`, 'target');
-            await speakListenSegment(w.english, listenState.currentLangCode, expectedRunId);
+            setListenPhaseBadge(`${langCfg.flag} Từ vựng`, 'word');
+            await speakListenSegment(w.english, listenState.currentLangCode, expectedRunId, chipWordEl);
             if (!isListenRunActive(expectedRunId)) return;
 
             await waitPromise(600, expectedRunId);
             if (!isListenRunActive(expectedRunId)) return;
 
-            setListenPhaseBadge('🇻🇳 Nghĩa từ', 'vi');
-            await speakListenSegment(w.vietnamese, 'vi-VN', expectedRunId);
+            setListenPhaseBadge('🇻🇳 Nghĩa từ', 'chip-vi');
+            await speakListenSegment(w.vietnamese, 'vi-VN', expectedRunId, chipMeaningEl);
             if (!isListenRunActive(expectedRunId)) return;
 
             await waitPromise(750, expectedRunId);
             if (!isListenRunActive(expectedRunId)) return;
 
             setListenPhaseBadge(`${langCfg.flag} Câu giao tiếp`, 'target');
-            await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId);
+            await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId, wordEl);
             if (!isListenRunActive(expectedRunId)) return;
 
             await waitPromise(900, expectedRunId);
             if (!isListenRunActive(expectedRunId)) return;
 
             setListenPhaseBadge('🇻🇳 Dịch câu', 'vi');
-            await speakListenSegment(sentenceEntry.vi, 'vi-VN', expectedRunId);
+            await speakListenSegment(sentenceEntry.vi, 'vi-VN', expectedRunId, meaningEl);
             if (!isListenRunActive(expectedRunId)) return;
 
             if (listenState.repeatTarget) {
                 await waitPromise(750, expectedRunId);
                 if (!isListenRunActive(expectedRunId)) return;
+                renderHighlightedSentence(wordEl, sentenceEntry.target, w.english);
                 setListenPhaseBadge(`${langCfg.flag} Nhắc lại câu`, 'target');
-                await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId);
+                await speakListenSegment(sentenceEntry.target, listenState.currentLangCode, expectedRunId, wordEl);
                 if (!isListenRunActive(expectedRunId)) return;
             }
 
             await waitPromise(1200, expectedRunId);
         } else {
             setListenPhaseBadge(`${langCfg.flag} Đang đọc ${langCfg.label}`, 'target');
-            await speakListenSegment(w.english, listenState.currentLangCode, expectedRunId);
+            await speakListenSegment(w.english, listenState.currentLangCode, expectedRunId, wordEl);
             if (!isListenRunActive(expectedRunId)) return;
 
             await waitPromise(1200, expectedRunId);
             if (!isListenRunActive(expectedRunId)) return;
 
             setListenPhaseBadge('🇻🇳 Đang đọc Tiếng Việt', 'vi');
-            await speakListenSegment(w.vietnamese, 'vi-VN', expectedRunId);
+            await speakListenSegment(w.vietnamese, 'vi-VN', expectedRunId, meaningEl);
             if (!isListenRunActive(expectedRunId)) return;
 
             await waitPromise(1000, expectedRunId);
@@ -9015,17 +9212,28 @@ function getNativeEdgeVoice(langCode) {
 };
 
 // Hàm phát URL âm thanh (Dùng cho Worker và Google)
-function playAudioUrl(url, playbackRate = 1.0) {
+function playAudioUrl(url, playbackRate = 1.0, onProgress = null, fallbackHintLen = 40) {
     return new Promise((resolve, reject) => {
         if (typeof ttsPlayer === 'undefined' || !ttsPlayer) {
             reject(new Error("Audio player không khả dụng"));
             return;
         }
 
+        const effectiveRate = Math.min(1.5, Math.max(0.7, Number(playbackRate) || 1.0));
         let settled = false;
         let maxTimer = null;
+        let rafId = null;
+        let playStartedAt = 0;
+
+        const stopRaf = () => {
+            if (rafId !== null) {
+                cancelAnimationFrame(rafId);
+                rafId = null;
+            }
+        };
 
         const clearPlayback = () => {
+            stopRaf();
             if (maxTimer) {
                 clearTimeout(maxTimer);
                 maxTimer = null;
@@ -9042,6 +9250,9 @@ function playAudioUrl(url, playbackRate = 1.0) {
             if (settled) return;
             settled = true;
             clearPlayback();
+            if (typeof onProgress === 'function') {
+                try { onProgress(1); } catch (_) {}
+            }
             if (url.startsWith('blob:')) URL.revokeObjectURL(url);
             resolve();
         };
@@ -9058,6 +9269,19 @@ function playAudioUrl(url, playbackRate = 1.0) {
             finishReject(Object.assign(new Error("AudioPlaybackAborted"), { aborted: true }));
         };
 
+        const tickAudioProgress = () => {
+            if (settled || typeof onProgress !== 'function') return;
+            let frac = 0;
+            if (Number.isFinite(ttsPlayer.duration) && ttsPlayer.duration > 0) {
+                frac = Math.min(1, Math.max(0, ttsPlayer.currentTime / ttsPlayer.duration));
+            } else if (playStartedAt > 0) {
+                const estMs = Math.max(850, fallbackHintLen * 68 / effectiveRate);
+                frac = Math.min(0.95, Math.max(0, (performance.now() - playStartedAt) / estMs));
+            }
+            try { onProgress(frac); } catch (_) {}
+            rafId = requestAnimationFrame(tickAudioProgress);
+        };
+
         // Dọn player cũ trước khi gắn handler mới
         try {
             ttsPlayer.onended = null;
@@ -9069,7 +9293,7 @@ function playAudioUrl(url, playbackRate = 1.0) {
 
         activeAudioCleanup = abortHandler;
         ttsPlayer.src = url;
-        ttsPlayer.playbackRate = Math.min(1.5, Math.max(0.7, Number(playbackRate) || 1.0));
+        ttsPlayer.playbackRate = effectiveRate;
 
         // Guard chống treo khi kết nối mạng chậm/rớt trước khi bắt đầu phát
         maxTimer = setTimeout(() => {
@@ -9079,11 +9303,16 @@ function playAudioUrl(url, playbackRate = 1.0) {
         ttsPlayer.onplaying = () => {
             if (settled) return;
             if (maxTimer) clearTimeout(maxTimer);
+            playStartedAt = performance.now();
             const durMs = (Number.isFinite(ttsPlayer.duration) && ttsPlayer.duration > 0)
                 ? Math.ceil(ttsPlayer.duration * 1000)
                 : 12000;
             // Cho phép đọc trọn vẹn file dài + đệm an toàn nếu trình duyệt rớt sự kiện onended
             maxTimer = setTimeout(finishResolve, Math.max(12000, durMs + 5000));
+            if (typeof onProgress === 'function') {
+                stopRaf();
+                rafId = requestAnimationFrame(tickAudioProgress);
+            }
         };
 
         ttsPlayer.onended = finishResolve;
@@ -9221,8 +9450,8 @@ window.speakText = async function(text, onEnd) {
         window.speakFallback(text, null, safeDone, token);
     }
 };
-// Hàm xử lý luồng Online (Google Translate TTS, tự chia đoạn câu dài)
-async function processOnlineTTS(text, langCode, playbackRate = 1.0) {
+// Hàm xử lý luồng Online (Google Translate TTS, tự chia đoạn câu dài & đồng bộ karaoke)
+async function processOnlineTTS(text, langCode, playbackRate = 1.0, onProgress = null) {
     const shortLang = langCode.split('-')[0];
     
     // Lấy giọng từ Config (User chọn) hoặc Mặc định
@@ -9245,9 +9474,22 @@ async function processOnlineTTS(text, langCode, playbackRate = 1.0) {
         if (langCode === 'id-ID') gLang = 'id';
 
         const chunks = splitTtsChunks(text, 160);
+        const totalChunkChars = chunks.reduce((acc, c) => acc + Math.max(1, c.length), 0) || 1;
+        let charAcc = 0;
+
         for (const chunk of chunks) {
+            const cStart = charAcc / totalChunkChars;
+            const cWeight = Math.max(1, chunk.length) / totalChunkChars;
+            charAcc += Math.max(1, chunk.length);
             const googleUrl = `https://translate.googleapis.com/translate_tts?client=gtx&ie=UTF-8&tl=${gLang}&dt=t&q=${encodeURIComponent(chunk)}`;
-            await playAudioUrl(googleUrl, playbackRate);
+            await playAudioUrl(
+                googleUrl,
+                playbackRate,
+                typeof onProgress === 'function'
+                    ? (cFrac) => onProgress(cStart + Math.max(0, Math.min(1, cFrac)) * cWeight)
+                    : null,
+                chunk.length
+            );
         }
     } catch (errGoogle) {
         if (errGoogle && errGoogle.aborted) throw errGoogle;
@@ -9529,14 +9771,30 @@ window.speakWord = function(e, onEnd) {
         font-size: clamp(1.12rem, 4.1vw, 1.48rem);
         line-height: 1.42;
     }
-    .listen-main-text.is-speaking { color: #fed7aa; }
+    .listen-main-text.is-speaking { color: rgba(255, 255, 255, 0.58); }
     .listen-focus-highlight {
-        background: rgba(249, 115, 22, 0.34);
-        color: #fff7ed;
-        padding: 0 5px;
+        background: rgba(249, 115, 22, 0.28);
+        color: #ffedd5;
+        padding: 1px 5px;
         border-radius: 6px;
         box-decoration-break: clone;
         -webkit-box-decoration-break: clone;
+    }
+    .k-word {
+        display: inline;
+        padding: 1px 3px;
+        border-radius: 6px;
+        transition: color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+    }
+    .listen-main-text.is-speaking .k-word.k-past {
+        color: #ffedd5;
+    }
+    .listen-main-text.is-speaking .k-word.k-active {
+        background: #f97316;
+        color: #ffffff;
+        box-shadow: 0 2px 12px rgba(249, 115, 22, 0.55);
     }
     .listen-sub-text {
         font-size: clamp(0.95rem, 3.4vw, 1.15rem);
@@ -9547,7 +9805,23 @@ window.speakWord = function(e, onEnd) {
         overflow-wrap: break-word;
         transition: color 0.2s ease;
     }
-    .listen-sub-text.is-speaking { color: #7dd3fc; font-weight: 700; }
+    .listen-sub-text.is-speaking { color: rgba(224, 242, 254, 0.55); font-weight: 600; }
+    .listen-sub-text.is-speaking .k-word.k-past {
+        color: #bae6fd;
+    }
+    .listen-sub-text.is-speaking .k-word.k-active {
+        background: #0284c7;
+        color: #ffffff;
+        font-weight: 700;
+        box-shadow: 0 2px 10px rgba(14, 165, 233, 0.5);
+    }
+    #listen-chip-word.is-speaking .k-word.k-active,
+    #listen-chip-meaning.is-speaking .k-word.k-active {
+        background: #f97316;
+        color: #ffffff;
+        padding: 0 4px;
+        border-radius: 5px;
+    }
     .listen-ai-status {
         margin-top: 6px;
         font-size: 0.72rem;
